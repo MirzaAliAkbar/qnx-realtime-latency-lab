@@ -29,8 +29,8 @@ export function useWebSocket(
   } = options
   
   const wsRef = useRef<WebSocket | null>(null)
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null)
-  const [readyState, setReadyState] = useState(WebSocket.CONNECTING)
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [readyState, setReadyState] = useState<number>(WebSocket.CONNECTING)
   const [lastMessage, setLastMessage] = useState<MessageEvent | null>(null)
   
   const connect = useCallback(() => {

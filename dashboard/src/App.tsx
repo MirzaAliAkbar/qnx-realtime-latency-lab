@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { LatencyChart } from './components/LatencyChart'
 import { APSPartitionView } from './components/APSPartitionView'
 import { MsgPassBenchTable } from './components/MsgPassBenchTable'
@@ -83,17 +83,12 @@ function formatNs(ns: number): string {
   return `${(ns / 1000000).toFixed(2)} ms`
 }
 
-function formatPercentile(stats: LatencyStats, percentile: keyof LatencyStats): string {
-  return formatNs(stats[percentile] as number)
-}
-
 export function App() {
   const [data, setData] = useState<DashboardData | null>(null)
   const [connected, setConnected] = useState(false)
   const [selectedTypes, setSelectedTypes] = useState<string[]>(
     LATENCY_TYPES.map(t => t.key)
   )
-  const [timeRange, setTimeRange] = useState(60) // seconds
   
   const handleMessage = useCallback((event: MessageEvent) => {
     try {

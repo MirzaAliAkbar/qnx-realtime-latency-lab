@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 
 interface ExportPanelProps {
   data: any
@@ -112,7 +112,7 @@ export function ExportPanel({ data }: ExportPanelProps) {
   
   const copyToClipboard = async () => {
     try {
-      await navigator.clipboard.writeText(getExportData())
+      await navigator.clipboard.writeText(getExportData() ?? '')
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch (e) {
@@ -121,7 +121,9 @@ export function ExportPanel({ data }: ExportPanelProps) {
   }
   
   const downloadFile = () => {
-    const blob = new Blob([getExportData()], { type: getMimeType() })
+    const exportData = getExportData()
+    if (!exportData) return
+    const blob = new Blob([exportData], { type: getMimeType() })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -174,7 +176,7 @@ export function ExportPanel({ data }: ExportPanelProps) {
       {/* Preview */}
       <div className="mt-4 p-3 bg-gray-950 border border-gray-800 rounded max-h-64 overflow-auto">
         <pre className="text-xs text-gray-300 font-mono whitespace-pre-wrap">
-          {getExportData().slice(0, 2000)}{getExportData().length > 2000 ? '...' : ''}
+          {getExportData()?.slice(0, 2000)}{(getExportData()?.length ?? 0) > 2000 ? '...' : ''}
         </pre>
       </div>
     </div>

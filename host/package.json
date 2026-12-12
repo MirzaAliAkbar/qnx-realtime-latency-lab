@@ -1,0 +1,15 @@
+{
+  "name": "qnx-latency-ws-proxy",
+  "version": "1.0.0",
+  "description": "WebSocket proxy for QNX Latency Lab dashboard",
+  "type": "module",
+  "main": "ws_proxy.js",
+  "scripts": {
+    "start": "node ws_proxy.js",
+    "dev": "node --watch ws_proxy.js"
+  },
+  "dependencies": {
+    "ws": "^8.14.0",
+    "commander": "^11.1.0"
+  }
+}

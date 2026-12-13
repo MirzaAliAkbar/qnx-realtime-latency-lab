@@ -99,7 +99,7 @@ Message-passing payload sweep (Send/Recv P50, median across the 60 frames): 0 B 
 ## Demo Video
 
 ### Video URL
-*(pending upload — the local video is `demo.mp4`; a public YouTube URL will be added before the deadline)*
+**https://www.youtube.com/watch?v=rWdswzvUM1Q**
 
 *Local file: `demo.mp4` (2 minutes, 1920×1080, 30 fps, with an edge-tts neural voiceover and a subtle background music bed).*
 

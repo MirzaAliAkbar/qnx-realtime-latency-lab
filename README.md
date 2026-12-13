@@ -222,6 +222,7 @@ qnx-realtime-latency-lab/
 ├── qnx800-images/run_qnx.sh       # Persistent headless QNX VM launcher
 ├── docs/dashboard_live.png        # Screenshot of the live dashboard
 ├── demo.mp4                       # 2-minute demo video (real boot + live data)
+├── demo-previous-dashboard.mp4    # Earlier cut, recorded before the dashboard layout fix
 ├── LICENSE                        # MIT
 └── README.md
 ```
@@ -230,7 +231,7 @@ qnx-realtime-latency-lab/
 
 ## 🎬 Demo Video
 
-[`demo.mp4`](demo.mp4) — 2 minutes, 1920×1080, 30 fps, with an **edge-tts neural voiceover** (`en-US-AndrewNeural`) and a subtle background music bed. It shows the real QNX 8.0 boot banner, the on-target build (`COMPILE_OK`, 27,808-byte binary), real JSON measurement output, and ~56 seconds of the dashboard driven by the **60 real frames** captured from the live target (`demo-video/data/real_frames.json`). The dashboard charts show scheduling latency in the **4.2–12.3 µs** band and message passing in the **11.3–38.4 µs** band on 4 cores, advancing through the 60 rounds as the scene plays.
+[`demo.mp4`](demo.mp4) — 2 minutes, 1920×1080, 30 fps, with an **edge-tts neural voiceover** (`en-US-AndrewNeural`) and a subtle background music bed. The dashboard segment is captured from the live app at full 1920×1080 with the responsive layout, so the whole dashboard is visible and readable. The earlier cut, recorded before the layout fix, is kept as [`demo-previous-dashboard.mp4`](demo-previous-dashboard.mp4); everything outside the dashboard segment is identical in both. It shows the real QNX 8.0 boot banner, the on-target build (`COMPILE_OK`, 27,808-byte binary), real JSON measurement output, and ~56 seconds of the dashboard driven by the **60 real frames** captured from the live target (`demo-video/data/real_frames.json`). The dashboard charts show scheduling latency in the **4.2–12.3 µs** band and message passing in the **11.3–38.4 µs** band on 4 cores, advancing through the 60 rounds as the scene plays.
 
 ---
 

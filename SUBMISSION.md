@@ -34,6 +34,11 @@
 ### License
 **MIT License** - OSI approved, visible in GitHub About section.
 
+### Codelab
+**https://mirzaaliakbar.github.io/qnx-realtime-latency-lab/codelab/**
+
+*A 7-step tutorial covering: QNX SDP 8.0 setup, resource managers, high-resolution timing (ClockCycles), scheduling latency measurement with SCHED_FIFO, lock-free histograms, QEMU/KVM deployment, and extending to interrupt latency, message passing (MsgPass), priority inheritance, cross-core migration, and Adaptive Partitioning (APS).*
+
 ---
 
 ## QNX Evidence

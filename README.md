@@ -168,6 +168,26 @@ Open `http://localhost:3000` — the badge reads **LIVE — QNX target**, the fo
 
 ---
 
+### 4. Replay Mode (no QEMU required — uses captured real frames)
+
+If you don't have QEMU/KVM or the QNX 8.0 image, you can still run the full dashboard with **real measured data** using the 60 captured frames from the live target (`demo-video/data/real_frames.json`, `source:"qnx-real"`).
+
+```bash
+# Terminal 1: proxy in REPLAY mode
+cd host && node ws_proxy_fixed.js --source replay --file demo-video/data/real_frames.json --replay-ms 1000
+# → frames with source:"qnx-real" (REPLAYED REAL QNX CAPTURE), one frame per second
+
+# Terminal 2: dashboard
+cd dashboard && npm run dev
+# ➜ Local: http://localhost:3000/
+```
+
+Open `http://localhost:3000` — the badge reads **LIVE — QNX target (REPLAY)**, the footer reads `WebSocket: 🟢 Connected — source qnx-real`, and the six charts plus APS/message-passing panels advance through the 60 real measurement rounds at 1 Hz. Every number is measured on the live QNX 8.0 kernel.
+
+> **Replay mode** is the default for CI, demos, and the video render. It requires no QEMU, no SSH keys, and no live target — just the shipped `real_frames.json` dataset.
+
+---
+
 ## 🔬 QNX Technologies Demonstrated
 
 | Technology | Source File | Description |

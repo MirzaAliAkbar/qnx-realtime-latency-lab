@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QNX 8.0 Real-Time Latency Lab — Codelab</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+    h1 { color: #1a1a2e; }
+    h2 { color: #2563eb; margin-top: 2rem; }
+    .step { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.5rem; margin: 1rem 0; }
+    .step h3 { margin-top: 0; }
+    a { color: #2563eb; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { background: #f1f5f9; padding: 0.2rem 0.4rem; border-radius: 4px; }
+    .badge { display: inline-block; background: #dbeafe; color: #1e40af; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.875rem; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <h1>Measuring Real-Time Scheduling Latency on QNX 8.0</h1>
+  <p><span class="badge">QNX SDP 8.0</span> <span class="badge">QEMU/KVM</span> <span class="badge">Real-Time Systems</span></p>
+
+  <p>A complete tutorial for building a real-time latency measurement system on QNX SDP 8.0. This codelab teaches you how to measure <strong>real-time scheduling latency</strong> on QNX 8.0 — the time between when a thread becomes ready to run and when it actually starts executing.</p>
+
+  <h2>Table of Contents</h2>
+
+  <div class="step">
+    <h3>1. <a href="01_setup/README.md">Prerequisites &amp; Setup</a></h3>
+    <p>Install QNX SDP 8.0, set up QEMU with KVM, and prepare the QNX 8.0 QEMU image.</p>
+  </div>
+
+  <div class="step">
+    <h3>2. <a href="02_hello_resmgr/README.md">Hello Resource Manager</a></h3>
+    <p>Build your first QNX resource manager (<code>/dev/latency</code>) using <code>resmgr_attach</code> and <code>iofunc</code>.</p>
+  </div>
+
+  <div class="step">
+    <h3>3. <a href="03_timing/README.md">High-Resolution Timing with ClockCycles()</a></h3>
+    <p>Use <code>ClockCycles()</code> and <code>SYSPAGE_ENTRY(qtime)</code> for sub-microsecond timing at 2.4 GHz.</p>
+  </div>
+
+  <div class="step">
+    <h3>4. <a href="04_thread_latency/README.md">Measuring Thread Scheduling Latency</a></h3>
+    <p>Create a high-priority periodic thread (<code>SCHED_FIFO</code>) that measures its own scheduling latency using <code>timer_create</code> + <code>SIGRTMIN</code>.</p>
+  </div>
+
+  <div class="step">
+    <h3>5. <a href="05_histogram/README.md">Building a Lock-Free Histogram</a></h3>
+    <p>Implement a lock-free ring buffer and log2 histogram with percentile computation (P50, P99, P99.9).</p>
+  </div>
+
+  <div class="step">
+    <h3>6. <a href="06_run_qemu/README.md">Running on QEMU</a></h3>
+    <p>Launch the QNX 8.0 image in QEMU with KVM, configure serial/SSH/data ports, and verify the live kernel.</p>
+  </div>
+
+  <div class="step">
+    <h3>7. <a href="07_extend/README.md">Extending: Interrupt Latency, IPC, APS</a></h3>
+    <p>Extend the framework to measure interrupt latency, message passing (MsgPass), priority inheritance, cross-core migration, and Adaptive Partitioning.</p>
+  </div>
+
+  <hr style="margin: 3rem 0;">
+
+  <h2>📦 Full Project Repository</h2>
+  <p>This codelab is part of the <strong>QNX Real-Time Latency Lab</strong> — a complete real-time latency measurement and visualization system that runs on a live QNX 8.0 kernel.</p>
+  <ul>
+    <li><strong>GitHub:</strong> <a href="https://github.com/MirzaAliAkbar/qnx-realtime-latency-lab">github.com/MirzaAliAkbar/qnx-realtime-latency-lab</a></li>
+    <li><strong>Demo Video:</strong> <code>demo.mp4</code> (2 min, narrated)</li>
+    <li><strong>Live Dashboard:</strong> React + TypeScript + Recharts, fed by WebSocket from the QNX target</li>
+  </ul>
+
+  <h2>📄 License</h2>
+  <p>MIT License — see <a href="../LICENSE">LICENSE</a> for details.</p>
+</body>
+</html>

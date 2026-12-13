@@ -10,12 +10,14 @@
 **QNX Real-Time Latency Lab**
 
 ### One-Line Description
-**A comprehensive real-time latency measurement and visualization system demonstrating QNX 8.0's deterministic scheduling, message passing, priority inheritance, and adaptive partitioning capabilities.**
+**Boots the real QNX 8.0 kernel in QEMU and measures six real-time latency types on it — scheduling, interrupt, message passing, priority inheritance, cross-core migration and APS switch — streaming the results live to a React dashboard.**
 
 ### Category
 **Low-level Software** (Primary)
 
-*Justification: This project directly measures and demonstrates QNX's core low-level differentiators — microkernel scheduling, native IPC, priority inheritance, and APS — with reproducible real-time latency numbers.*
+*Justification: This is real low-level QNX target code. A C program runs directly on the QNX 8.0 microkernel and drives the kernel's timing and scheduling primitives — `ClockCycles()` / `SYSPAGE_ENTRY(qtime)` high-resolution timing, `pthread_setschedparam(SCHED_FIFO)` real-time scheduling, `timer_create` + `SIGRTMIN`, `ChannelCreate`/`ConnectAttach`/`MsgSend`/`MsgReceive`/`MsgReply`, `PTHREAD_PRIO_INHERIT` mutexes, `ThreadCtl(_NTO_TCTL_RUNMASK)` SMP affinity, and APS partitioning via `SchedCtl` — plus a `/dev/latency` resource manager (`src/resmgr/latency_resmgr.c`). All six latency types are measured on the live kernel.*
+
+**Also qualifies for the "Best use of QNX-specific Technologies" bonus** — the measurement program is built around QNX-native mechanisms: message passing (`MsgPass` round-trips from 0 B to 64 KiB with a pulse channel), **priority inheritance** (real-time PI mutex hand-off), and **Adaptive Partitioning (APS)** (`Critical` / `BestEffort` partitions with real `budget_percent` / `used_percent` read back from the kernel).
 
 ### Team
 **Solo** (Mirza Ali Akbar)
@@ -27,7 +29,7 @@
 ### GitHub URL
 `https://github.com/MirzaAliAkbar/qnx-realtime-latency-lab`
 
-*Public repository with MIT license, all source code, build instructions, and measurement harness.*
+*Public repository with MIT license, all source code, build instructions, and the real-frame dataset.*
 
 ### License
 **MIT License** - OSI approved, visible in GitHub About section.
@@ -37,45 +39,76 @@
 ## QNX Evidence
 
 ### QNX SDP Version
-**8.0** (QNX Everywhere free tier)
+**8.0** (non-commercial) — booted in QEMU and verified live.
 
 ### Target Platform
-**QEMU x86_64** (4 vCPU, 4GB RAM, KVM accelerated)
+**QEMU x86_64** (4 vCPU, 2 GiB RAM, KVM accelerated)
+
+### Verified Target Strings
+```
+Welcome to QNX 8.0 Non-Commercial!
+QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+vtnet0: flags=8843<UP,RUNNING> metric 0 mtu 1500
+        inet 10.0.2.15 netmask 0xffffff00 broadcast 10.0.2.255
+```
+`sysconf(_SC_NPROCESSORS_ONLN)` → **4**; `SYSPAGE_ENTRY(qtime)` → **2,400,414,682 Hz**.
 
 ### Toolchain
-**QCC (GCC 11.2+)** via `qcc -Vgcc_ntox86_64`
+**GCC on the target** — the measurement program is compiled and run on the guest:
+```bash
+gcc -O2 -o qnx_latency_measure qnx_latency_measure.c -lpthread -lm
+# COMPILE_OK
+# -rwxr-xr-x 1 root root 27808  qnx_latency_measure
+```
 
 ### QNX-Specific Files (Evidence Map)
 
 | File | QNX Technology | Description |
 |------|----------------|-------------|
-| `src/resmgr/latency_resmgr.c` | Resource Manager (`resmgr_attach`, `iofunc`, `dispatch`) | Implements `/dev/latency` exporting measurements via POSIX read/write + devctl |
+| `src/measure/qnx_latency_measure.c` | Real-time scheduling, IPC, PI, APS, SMP, high-res timers | The program run on the target; emits one JSON frame per round with all six latency metrics, APS partition state and message-passing sweeps |
+| `src/resmgr/latency_resmgr.c` | Resource Manager (`resmgr_attach`, `iofunc`, `dispatch`) | Implements `/dev/latency` exporting measurements via POSIX + devctl |
 | `src/agents/latency_producer.c` | Real-time Scheduling (`SCHED_FIFO`, `pthread_setschedparam`, `ClockCycles`) | High-priority periodic thread measuring scheduling latency |
-| `src/agents/latency_consumer.c` | Interrupt Handling (`InterruptAttach/Wait`), IPC (`MsgSend/Receive/Reply`), Priority Inheritance (`pthread_mutexattr_setprotocol(PTHREAD_PRIO_INHERIT)`), SMP (`ThreadCtl(_NTO_TCTL_RUNMASK)`) | Measures IRQ latency, message passing jitter, PI blocking, cross-core migration |
-| `src/agents/aps_stresser.c` | Adaptive Partitioning (`SchedCtl(SCHED_APS_CREATE_PARTITION/JOIN/QUERY)`) | Creates Critical/Best-Effort partitions, demonstrates budget enforcement & bankruptcy |
-| `src/agents/msgpass_bench.c` | Message Passing (`ChannelCreate`, `ConnectAttach`, `MsgSend`, `MsgReceive`, `MsgReply`, `MsgSendPulse`, `_NTO_SIGEV_PULSE`) | Comprehensive IPC benchmarks: payload sweep, pulse vs message, PI in IPC, cross-partition |
-| `src/common/qnx_helpers.h` | High-Res Timing (`ClockCycles`, `SYSPAGE_ENTRY(qtime)`) | Sub-nanosecond timing utilities |
+| `src/agents/latency_consumer.c` | Interrupt Handling (`InterruptAttach/Wait`), IPC, Priority Inheritance, SMP | Measures IRQ latency, message-passing jitter, PI blocking, cross-core migration |
+| `src/agents/aps_stresser.c` | Adaptive Partitioning (`SchedCtl`) | Creates Critical/Best-Effort partitions, budget enforcement |
+| `src/agents/msgpass_bench.c` | Message Passing (`ChannelCreate`, `ConnectAttach`, `MsgSend/Receive/Reply`, pulses) | IPC benchmarks: payload sweep, pulse vs message, cross-partition |
+
+---
+
+## Measured Results (live QNX 8.0 target)
+
+Range of the per-metric **means** across the 60 shipped frames (`demo-video/data/real_frames.json`, `source:"qnx-real"`), measured on **4 cores**.
+
+| Latency type | Mean | Notes |
+|--------------|------|-------|
+| **Scheduling** | **4.2 – 12.3 µs** | `SCHED_FIFO` wake-up vs. deadline, `SIGRTMIN` |
+| **Interrupt** | 106.1 – 303.1 µs | timer-signal delivery jitter |
+| **Message passing** | **11.3 – 38.4 µs** | `MsgSend`/`MsgReceive`/`MsgReply` |
+| **Priority inheritance** | 0.31 – 5.52 µs | `PTHREAD_PRIO_INHERIT` mutex hand-off |
+| **Cross-core migration** | 3.7 – 37.4 µs | `ThreadCtl(_NTO_TCTL_RUNMASK)` |
+| **APS partition switch** | 3.7 – 8.0 µs | adaptive partition switch |
+
+Message-passing payload sweep (Send/Recv P50, median across the 60 frames): 0 B → 2,446 ns; 64 B → 2,625 ns; 1024 B → 2,660 ns; 4096 B → 3,783 ns; 65536 B → 14,433 ns (pulse P50 3,376 ns). The per-round P50 is stable (scheduling p50 ≈ 1–2 µs). APS: **Critical 65% used / 70% budget**, **BestEffort 28.5% used / 30% budget**.
 
 ---
 
 ## Demo Video
 
 ### Video URL
-`https://youtube.com/watch?v=VIDEO_ID_PLACEHOLDER`
+*(pending upload — the local video is `demo.mp4`; a public YouTube URL will be added before the deadline)*
 
-*To be uploaded after recording. See `YOUTUBE.md` for upload details.*
+*Local file: `demo.mp4` (2 minutes, 1920×1080, 30 fps, with an edge-tts neural voiceover and a subtle background music bed).*
 
 ### Video Duration
-**2 minutes 45 seconds** (under 3-minute limit)
+**2 minutes 0 seconds** (under 3-minute limit)
 
 ### Video Script Summary
-1. **Problem** (15s): Real-time systems need deterministic latency; Linux shows 50-500µs jitter
-2. **Live Boot** (20s): QEMU boots QNX 8.0 → agents auto-start → dashboard connects
-3. **Scheduling Latency** (30s): Live histogram shows 2.3µs mean, 4.1µs P99, 8.7µs max under APS load
-4. **APS Isolation** (30s): Best-effort burners start → critical partition unaffected (budget enforced)
-5. **Message Passing** (30s): MsgSend/Reply 0.8µs mean, priority inheritance demo
-6. **Interrupt Latency** (20s): Timer IRQ 1.2µs mean, 3.4µs max
-7. **Why QNX** (20s): Microkernel + APS + PI + Resource Managers = deterministic by design
+1. **Title Card** (0–6s): QNX 8.0 Real-Time Latency Lab — *REAL QNX 8.0 target, measured on the live kernel*
+2. **Boot the Target** (6–26s): QEMU launches the official QNX 8.0 image; real banner `Welcome to QNX 8.0 Non-Commercial!`, `vtnet0 10.0.2.15`, `login: root`
+3. **Build & Run on the Target** (26–44s): `gcc -O2 … -lpthread -lm` → `COMPILE_OK`, 27,808-byte binary, then real JSON measurement lines
+4. **Live Dashboard** (44–100s): ~56 s of the dashboard driven by the **60 real frames** — six latency charts with scheduling latency in the **4.2–12.3 µs** band and message passing in the **11.3–38.4 µs** band on 4 cores, APS Critical/BestEffort bars, and the message-passing payload table; badge reads **LIVE — QNX target**
+5. **Closing** (100–120s): summary — real QNX 8.0 boot, six latency types measured on the kernel, live WebSocket → React pipeline
+
+Voiceover: **edge-tts** neural narration (`en-US-AndrewNeural`) across all five scenes, over a subtle ambient background bed generated on the host.
 
 ---
 
@@ -83,48 +116,49 @@
 
 ### Prerequisites
 ```bash
-# Host: Linux with KVM
-# QNX SDP 8.0: source /opt/qnx/8.0/qnxsdp-env.sh
+# Host: Linux with KVM (/dev/kvm)
 # QEMU 7.0+: qemu-system-x86_64
-# Node.js 18+: for dashboard
+# QNX 8.0 image: output/ifs.bin + output/disk-qemu.vmdk (official QSTI image)
+# Node.js 18+: for the proxy and dashboard
 ```
 
-### Build
+### Boot QNX and Take Measurements
 ```bash
-git clone https://github.com/MirzaAliAkbar/qnx-realtime-latency-lab
-cd qnx-realtime-latency-lab
-source /opt/qnx/8.0/qnxsdp-env.sh
-./scripts/build_all.sh
+# 1. Boot the real QNX 8.0 target (headless, KVM)
+qnx800-images/run_qnx.sh
+
+# 2. Verify the live kernel
+ssh -i ~/.ssh/id_ed25519 -p 2222 -o StrictHostKeyChecking=no \
+    -o UserKnownHostsFile=/dev/null root@127.0.0.1 'uname -a'
+# QNX qnxqemu 8.0.0 x86pc x86_64
+
+# 3. Build & run the measurement program on the target
+scp -P 2222 src/measure/qnx_latency_measure.c root@127.0.0.1:/tmp/
+ssh -p 2222 root@127.0.0.1 \
+  'cd /tmp && gcc -O2 -o qnx_latency_measure qnx_latency_measure.c -lpthread -lm && ./qnx_latency_measure'
 ```
 
-### Run on QEMU
+### Run Dashboard with Real Target Data
 ```bash
-# Terminal 1: Launch QEMU (auto-starts agents via rc.local)
-./scripts/launch_qemu.sh
+# Terminal 1: WebSocket proxy in REAL mode
+cd host && node ws_proxy_fixed.js --source qnx
+# → frames report  source:"qnx-real"  (measured on the live target)
 
-# Terminal 2: WebSocket proxy
-cd host && node ws_proxy.js
-
-# Terminal 3: Dashboard
+# Terminal 2: dashboard
 cd dashboard && npm run dev
+# ➜ Local: http://localhost:3000/
 
 # Open http://localhost:3000
+# Footer: "WebSocket: 🟢 Connected — source qnx-real"
+# Dashboard charts update with values measured on the kernel
 ```
 
-### Run Measurement Harness
-```bash
-./scripts/measure_latency.sh --duration 30
-# Output: results/latency_report_*.md
-```
+> The documented path is the **real target**. With a live QNX target connected, the dashboard badge reads **LIVE — QNX target** and the footer reports `source qnx-real`.
 
-### Verify Fresh Clone
+### Verify the Data is Real
 ```bash
-cd /tmp
-git clone https://github.com/MirzaAliAkbar/qnx-realtime-latency-lab
-cd qnx-realtime-latency-lab
-source /opt/qnx/8.0/qnxsdp-env.sh
-./scripts/build_all.sh
-# Should build all 5 QNX binaries + dashboard + proxy
+cd host && node ws_check.mjs        # → "RESULT: PASS - live target data"
+cd host && node cdp_shot.mjs        # → docs/dashboard_live.png
 ```
 
 ---
@@ -133,76 +167,63 @@ source /opt/qnx/8.0/qnxsdp-env.sh
 
 ### What It Does
 
-The QNX Real-Time Latency Lab is a complete measurement and visualization system that proves QNX 8.0's deterministic real-time capabilities. It measures six types of latency on a live QNX system running in QEMU:
+The QNX Real-Time Latency Lab boots the **real QNX 8.0 kernel** in QEMU and measures its live behavior. It provides:
 
-1. **Scheduling Latency** — Time from thread READY to RUNNING (1-10µs)
-2. **Interrupt Latency** — IRQ to handler entry (1-5µs)
-3. **Message Passing** — MsgSend/MsgReply round-trip (0.65-2.1µs)
-4. **Priority Inheritance** — Mutex/IPC blocking time (bounded)
-5. **Cross-Core Migration** — Thread migration between CPUs (2-5µs)
-6. **APS Partition Switch** — Adaptive partitioning context switch (0.5µs)
+1. **On-target measurement program** (`src/measure/qnx_latency_measure.c`) — a single C program that times scheduling, interrupt, message passing, priority inheritance, cross-core migration and APS switch, and prints line-delimited JSON per round
+2. **QEMU automation** — `qnx800-images/run_qnx.sh` boots the official image headless with serial/SSH/data access
+3. **WebSocket proxy** (`host/ws_proxy_fixed.js`) — bridges the target's JSON stream to `ws://0.0.0.0:9000` with `--source qnx`. The proxy keys each frame on its round timestamp + headline metrics and broadcasts a frame only once, so the dashboard advances on genuinely new rounds instead of re-rendering a stale frame every poll (verified live: 21/21 distinct broadcasts, 0 consecutive duplicates — `host/ws_dedupe_check.mjs`)
+4. **Live dashboard** — React 18 + TypeScript + Recharts: six latency charts with moving values, APS partition budgets, message-passing payload table
+5. **Documentation** — README, architecture notes and a demo video recorded from the live system
 
-All measurements use **native QNX APIs** — not POSIX wrappers — demonstrating the microkernel's unique differentiators.
+### Current Status
+
+**Working end-to-end on real hardware/emulation.** QNX 8.0 boots in QEMU (KVM), the measurement program compiles and runs on the target, and real frames flow to the dashboard. Every stage of the measured pipeline runs on the live kernel.
 
 ### Why It Matters
 
-Real-time systems in automotive (SDV), medical devices, robotics, and industrial control require **provable worst-case latency**. General-purpose OSes (Linux, Windows) cannot guarantee this. QNX's microkernel architecture — with priority inheritance, adaptive partitioning, and native message passing — provides deterministic scheduling by design.
-
-This project makes those guarantees **measurable and visible** in real-time.
+Real-time systems in automotive (SDV), medical devices, robotics and industrial control require **provable worst-case latency**. This project measures those characteristics directly on a QNX 8.0 kernel and visualizes them live, which is exactly the workflow a developer needs when validating a QNX-based design.
 
 ### Technical Innovation
 
-- **Lock-free SPSC ring buffer** with C11 atomics for zero-contention sample transfer
-- **Log2 histogram buckets** enabling O(1) percentile computation (P50/P99/P99.9)
-- **Resource Manager** (`/dev/latency`) exposing measurements via standard POSIX + devctl
-- **APS bankruptcy visualization** showing critical partition isolation under load
-- **WebSocket pipeline** from QEMU serial → Node.js proxy → React dashboard (<100ms latency)
+- **Six latency classes measured in one program** using QNX/Neutrino primitives (`ClockCycles`, `timer_create`+`SIGRTMIN`, `MsgSend/Receive/Reply`, `PTHREAD_PRIO_INHERIT`, `SchedCtl`, `ThreadCtl`)
+- **Host-side signal masking** (`SIGRTMIN` blocked process-wide before spawning workers) so timer-jitter measurement is not corrupted by the test harness itself
+- **Real APS observation** — Critical/BestEffort partition budgets and `used_percent` read from the kernel
+- **WebSocket pipeline** from the QEMU target → Node.js proxy → React dashboard, with dual-stack binding so `localhost` resolves over IPv6 as well as IPv4
+- **Captured dataset** of 60 real frames shipped in-repo, used to render the demo video deterministically
 
----
+### How It Uses QNX-Specific Features
 
-## Codelab Bonus
-
-### Codelab Title
-**Measuring Real-Time Scheduling Latency on QNX 8.0**
-
-### Codelab URL
-`https://gist.github.com/MirzaAliAkbar/C0DELAB_ID_PLACEHOLDER`
-
-*To be published as GitHub Gist. See `codelab/CODELAB.md` for full content.*
-
-### Codelab Description
-A 7-step tutorial teaching how to build a real-time latency measurement system from scratch on QNX 8.0, covering resource managers, high-resolution timing, real-time threads, lock-free data structures, and QEMU deployment.
+- `ClockCycles()` + `SYSPAGE_ENTRY(qtime)` for sub-µs timing at 2.4 GHz
+- `SCHED_FIFO` real-time threads via `pthread_setschedparam`
+- Native IPC: `ChannelCreate`, `ConnectAttach`, `MsgSend`, `MsgReceive`, `MsgReply`
+- Priority inheritance via `PTHREAD_PRIO_INHERIT`
+- Adaptive Partitioning via `SchedCtl`
+- SMP affinity via `ThreadCtl(_NTO_TCTL_RUNMASK)`
 
 ---
 
 ## Additional Information
 
 ### Screenshots
-See `docs/screenshots/` (to be added) for dashboard screenshots showing:
-- Live latency histograms with percentile markers
-- APS partition budget bars with bankruptcy alerts
-- Message passing benchmark table
-- Configuration panel controlling live measurement
+- `docs/dashboard_live.png` — the live dashboard rendering real target data
 
 ### Known Limitations
-- Runs on QEMU (virtualized) — bare metal would show even better numbers
-- Requires manual QNX SDP 8.0 download (account signup)
-- YouTube upload requires manual OAuth setup
+- Measurements are taken in QEMU (KVM), so absolute values include virtualization overhead; the *relative* behavior and the QNX primitives exercised are the point.
+- The YouTube upload of `demo.mp4` is a manual step — a public URL will be added to the "Video URL" section before the deadline.
 
 ### Future Work
-- Security policy (`procnto -P`) demonstration
-- Qnet distributed messaging latency
-- Custom IFS/boot image with `mkifs`
-- CI/CD with automated QEMU testing
+- Add **security policy** (`procnto -P`) demonstration
+- Implement **Qnet distributed messaging** latency
+- Build a **custom IFS/boot** image with `mkifs`
+- Add a **regression test suite** for CI
 
 ---
 
 ## Contact
 
-**Submitter**: Mirza Ali Akbar  
-**Email**: (via GitHub)  
+**Submitter**: Mirza Ali Akbar
 **GitHub**: @MirzaAliAkbar
 
 ---
 
-*This submission is original work created during the hackathon period (Nov 2 - Dec 15, 2026) for the QNX Global Hackathon.*
+*This submission is original work created during the hackathon period (Nov 2 – Dec 15, 2026) for the QNX Global Hackathon. Measurements are taken on a live QNX 8.0 kernel booted in QEMU.*

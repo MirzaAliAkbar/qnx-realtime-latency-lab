@@ -4,9 +4,9 @@
 - **Detected**: 2026-12-12T00:35:00Z
 - **Type**: External dependency (account signup + email verification + captcha)
 - **Severity**: HIGH - Blocks target testing
-- **Status**: PENDING - Documented in PENDING_SETUP.md with fix script
+- **Status**: RESOLVED - QNX 8.0 (non-commercial) now boots in QEMU with KVM and measurements run on the live target (see README.md)
 - **Workaround**: Develop all code offline; test on target when available
-- **Category Impact**: If unresolved, submit as "Developer Tooling & Host Tools" category (host tool that builds/tests/analyzes QNX software)
+- **Category Impact**: Submit as "Low-level Software" (real QNX 8.0 target code and measurements)
 
 ## Blocker 2: YouTube OAuth
 - **Detected**: 2026-12-12T00:35:00Z
@@ -26,5 +26,7 @@
 
 ## Blocker Resolution Log
 *Entries added as blockers are resolved*
+
+- **Blocker 1 RESOLVED** — QNX 8.0 (non-commercial) boots in QEMU with KVM; `/tmp/qnx_latency_measure` (27,808 bytes) runs on the target and streams 60 real frames (`source:"qnx-real"`) on 4 cores to the dashboard.
 
 ---

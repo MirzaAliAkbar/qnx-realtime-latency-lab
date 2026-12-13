@@ -32,3 +32,24 @@ test-results/
 # Temporary
 *.tmp
 *.temp
+
+# QNX installer (104 MB, not part of the repo)
+qnx-setup-*.run
+
+# HyperFrames render output (the finished video is demo.mp4 at the repo root)
+demo-video/renders/
+demo-video/.hyperframes/
+
+# Dev / capture debris
+page@*.webm
+demo.webm
+demo_from_screenshots.mp4
+docs_dashboard_live.png
+debug_*.js
+debug_*.png
+scene*.png
+record_demo*.js
+create_demo*.sh
+test_ws*.js
+test_ws*.mjs
+test_dashboard.mjs

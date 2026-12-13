@@ -32,9 +32,16 @@ export function useWebSocket(
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [readyState, setReadyState] = useState<number>(WebSocket.CONNECTING)
   const [lastMessage, setLastMessage] = useState<MessageEvent | null>(null)
+
+  // Keep the latest callbacks in a ref. They are usually passed as inline
+  // arrow functions, so their identity changes on every render; putting them
+  // in the connect() dependency list would recreate the socket on each render.
+  const cbRef = useRef({ onOpen, onClose, onMessage, onError })
+  cbRef.current = { onOpen, onClose, onMessage, onError }
   
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return
+    if (wsRef.current?.readyState === WebSocket.CONNECTING) return
     
     try {
       const ws = new WebSocket(url)
@@ -42,12 +49,12 @@ export function useWebSocket(
       
       ws.onopen = () => {
         setReadyState(WebSocket.OPEN)
-        onOpen?.()
+        cbRef.current.onOpen?.()
       }
       
       ws.onclose = () => {
         setReadyState(WebSocket.CLOSED)
-        onClose?.()
+        cbRef.current.onClose?.()
         
         if (reconnect) {
           reconnectTimeoutRef.current = setTimeout(() => {
@@ -58,11 +65,11 @@ export function useWebSocket(
       
       ws.onmessage = (event) => {
         setLastMessage(event)
-        onMessage?.(event)
+        cbRef.current.onMessage?.(event)
       }
       
       ws.onerror = (error) => {
-        onError?.(error)
+        cbRef.current.onError?.(error)
       }
     } catch (e) {
       console.error('WebSocket connection failed:', e)
@@ -72,7 +79,7 @@ export function useWebSocket(
         }, reconnectInterval)
       }
     }
-  }, [url, onOpen, onClose, onMessage, onError, reconnect, reconnectInterval])
+  }, [url, reconnect, reconnectInterval])
   
   const sendMessage = useCallback((message: string) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {

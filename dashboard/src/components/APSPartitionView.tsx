@@ -74,25 +74,35 @@ export function APSPartitionView({ partitions }: APSPartitionViewProps) {
             <div className="mb-2">
               <div className="flex justify-between text-xs mb-1">
                 <span className="text-gray-400">Budget: {partition.budget_percent}%</span>
-                <span className="text-white">Used: {partition.used_percent.toFixed(1)}%</span>
+                <span className={partition.used_percent > partition.budget_percent ? 'text-red-400 font-bold' : 'text-white'}>
+                  Used: {partition.used_percent.toFixed(1)}%
+                </span>
               </div>
-              <div className="h-3 bg-gray-900 rounded-full overflow-hidden">
+              <div className="h-3 bg-gray-900 rounded-full overflow-hidden relative">
                 <div 
                   className="h-full rounded-full transition-all duration-300"
                   style={{ 
                     width: `${Math.min(partition.used_percent, 100)}%`,
-                    background: partition.critical 
-                      ? 'linear-gradient(90deg, #00D4AA, #00F5C8)' 
-                      : 'linear-gradient(90deg, #6C5CE7, #A29BFE)'
+                    background: partition.used_percent > partition.budget_percent
+                      ? 'linear-gradient(90deg, #ef4444, #f87171)'
+                      : partition.critical 
+                        ? 'linear-gradient(90deg, #00D4AA, #00F5C8)' 
+                        : 'linear-gradient(90deg, #6C5CE7, #A29BFE)'
                   }}
+                />
+                {/* Budget limit marker */}
+                <div
+                  className="absolute top-0 bottom-0 w-0.5 bg-white/70"
+                  style={{ left: `${Math.min(partition.budget_percent, 100)}%` }}
+                  title={`Budget limit ${partition.budget_percent}%`}
                 />
               </div>
             </div>
             
-            {/* Critical Budget for critical partitions */}
-            {partition.critical && partition.budget_percent !== partition.budget_percent && (
-              <div className="text-xs text-teal-400">
-                Critical Budget: {partition.budget_percent}%
+            {/* Over-budget warning */}
+            {partition.used_percent > partition.budget_percent && (
+              <div className="text-xs text-red-400 font-bold">
+                ⚠ Over budget by {(partition.used_percent - partition.budget_percent).toFixed(1)}%
               </div>
             )}
           </div>

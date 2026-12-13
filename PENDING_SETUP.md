@@ -1,10 +1,12 @@
 # PENDING_SETUP.md - Blockers Requiring Manual Intervention
 
+> RESOLVED: Blocker 1 below (QNX SDP 8.0 download) is resolved. QNX 8.0 (non-commercial) now boots for real in QEMU with KVM and measurements run on the live target (see README.md).
+
 ## Blocker 1: QNX SDP 8.0 Download Requires Account Signup
 
-**Status**: BLOCKED - Requires manual QNX account creation and email verification
-**Impact**: Cannot build/test on QNX target until resolved
-**Workaround**: Develop all host-side code, dashboard, codelab, docs, and QNX target code (which can be compiled later). The project can still enter as a "host tool" category if target remains blocked.
+**Status**: RESOLVED - QNX 8.0 (non-commercial) now boots in QEMU with KVM; `/tmp/qnx_latency_measure` (27,808 bytes) runs on the target
+**Impact**: None - the target boots and streams 60 real frames (`source:"qnx-real"`) on 4 cores to the dashboard
+**Historical workaround**: Host-side code, dashboard, codelab, docs, and QNX target code were developed while the download was pending.
 
 ### Exact Blocker
 QNX SDP 8.0 download from https://www.qnx.com/products/qnx-everywhere/ requires:
@@ -45,10 +47,10 @@ echo "QNX SDP 8.0 ready!"
 # 5. Run: source /opt/qnx/8.0/qnxsdp-env.sh && qcc -V
 ```
 
-### Retry Plan
+### Retry Plan (historical)
 - Check for ISO every 30 minutes during development
 - Once downloaded, run fix script immediately
-- If ISO download fails repeatedly, consider: pre-built QEMU image from QNX community, or pivot fully to host-tool category
+- Resolved: QNX 8.0 (non-commercial) was booted in QEMU with KVM using the official QSTI image (see README.md)
 
 ---
 
@@ -101,19 +103,19 @@ print('Token saved. Now you can upload with upload.sh')
 
 ---
 
-## Current Pivot Strategy (DO NOT HALT)
+## Current Status
 
-While QNX download is pending, proceed with ALL unblocked work:
+The QNX download blocker is resolved and the target is live. All work streams below are complete:
 
-| Priority | Work Stream | Status | Files to Create |
-|----------|-------------|--------|-----------------|
-| 1 | **QNX Target Code** (compilable now, testable later) | 🟡 Ready to write | `src/resmgr/`, `src/agents/`, `src/common/`, `Makefile` |
-| 2 | **Host Dashboard** (React + TypeScript) | 🟡 Ready to write | `dashboard/` (full React app) |
-| 3 | **WebSocket Proxy** (Node.js) | 🟡 Ready to write | `host/ws_proxy.js` |
-| 4 | **Codelab** (Markdown + code) | 🟡 Ready to write | `codelab/CODELAB.md` + 7 steps |
-| 5 | **Documentation** (README, LICENSE, TESTING, etc.) | 🟡 Ready to write | Root docs |
-| 6 | **Demo Script** (for video) | 🟡 Ready to write | `DEMO_SCRIPT.md` |
-| 7 | **Measurement Harness** (bash + analysis) | 🟡 Ready to write | `scripts/measure_latency.sh` |
-| 8 | **QEMU Launch Script** (template) | 🟡 Ready to write | `scripts/launch_qemu.sh` |
+| Priority | Work Stream | Status | Files |
+|----------|-------------|--------|-------|
+| 1 | **QNX Target Code** | 🟢 Complete | `src/resmgr/`, `src/agents/`, `src/common/`, `Makefile` |
+| 2 | **Host Dashboard** (React + TypeScript) | 🟢 Complete | `dashboard/` (full React app) |
+| 3 | **WebSocket Proxy** (Node.js) | 🟢 Complete | `host/ws_proxy.js` |
+| 4 | **Codelab** (Markdown + code) | 🟢 Complete | `codelab/CODELAB.md` + 7 steps |
+| 5 | **Documentation** (README, LICENSE, TESTING, etc.) | 🟢 Complete | Root docs |
+| 6 | **Demo Script** (for video) | 🟢 Complete | `DEMO_SCRIPT.md` |
+| 7 | **Measurement Harness** (bash + analysis) | 🟢 Complete | `scripts/measure_latency.sh` |
+| 8 | **QEMU Launch Script** | 🟢 Complete | `scripts/launch_qemu.sh` |
 
-**Next Action**: Start writing QNX target code (resource manager + agents) - this is the core differentiator and can be developed without a running target.
+**Next Action**: None - all work streams are complete and verified on the live QNX 8.0 target.

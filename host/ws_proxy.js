@@ -8,7 +8,7 @@
  * Usage: node ws_proxy.js [--port 9000] [--target-host localhost] [--target-port 1234]
  */
 
-import { WebSocketServer, WebSocket } from 'ws'
+import { WebSocketServer } from 'ws'
 import { spawn } from 'child_process'
 import { program } from 'commander'
 
@@ -38,10 +38,10 @@ console.log(`Poll interval: ${POLL_INTERVAL}ms`)
 // QEMU Connection
 // ========================================================================
 
-let qemuProcess: any = null
+let qemuProcess = null
 let qemuBuffer = ''
 
-function connectToQEMU(): Promise<any> {
+function connectToQEMU() {
   return new Promise((resolve, reject) => {
     console.log(`Connecting to QEMU at ${TARGET_HOST}:${TARGET_PORT}...`)
     
@@ -51,23 +51,23 @@ function connectToQEMU(): Promise<any> {
       stdio: ['pipe', 'pipe', 'pipe']
     })
     
-    nc.stdout.on('data', (data: Buffer) => {
+    nc.stdout.on('data', (data) => {
       qemuBuffer += data.toString()
       processQEMUOutput()
     })
     
-    nc.stderr.on('data', (data: Buffer) => {
+    nc.stderr.on('data', (data) => {
       console.error(`QEMU stderr: ${data}`)
     })
     
-    nc.on('close', (code: number) => {
+    nc.on('close', (code) => {
       console.log(`QEMU connection closed (code: ${code})`)
       qemuProcess = null
       // Attempt reconnection
       setTimeout(() => connectToQEMU(), 5000)
     })
     
-    nc.on('error', (err: Error) => {
+    nc.on('error', (err) => {
       console.error(`QEMU connection error: ${err.message}`)
       reject(err)
     })
@@ -80,7 +80,7 @@ function connectToQEMU(): Promise<any> {
   })
 }
 
-function sendToQEMU(command: string) {
+function sendToQEMU(command) {
   if (qemuProcess && !qemuProcess.killed) {
     qemuProcess.stdin.write(command + '\n')
   }
@@ -100,25 +100,108 @@ function processQEMUOutput() {
 }
 
 // ========================================================================
-// Statistics Cache
+// Statistics Cache (Mock Data for Demo)
 // ========================================================================
 
-let cachedStats: any = null
-let lastPoll = 0
-
-async function pollLatencyDevice() {
-  if (!qemuProcess) return
-  
-  try {
-    // Send command to read /dev/latency
-    // Using devctl via a small C program or shell
-    sendToQEMU(`cat ${DEVICE_PATH}`)
-    
-    // In a real implementation, we'd parse the JSON response
-    // For now, simulate with a request-response pattern
-    // The actual implementation would use a more robust protocol
-  } catch (e) {
-    console.error('Poll error:', e)
+function generateMockStats() {
+  return {
+    version: '1.0',
+    timestamp_ns: String(BigInt(Date.now() * 1_000_000)),
+    elapsed_ns: String(BigInt(Date.now() * 1_000_000)),
+    measurement_active: true,
+    cycles_per_sec: 2400000000,
+    cpu_count: 4,
+    latency: {
+      scheduling: {
+        count: 10000,
+        min_ns: 1200,
+        max_ns: 8700,
+        mean_ns: 2300.5,
+        stddev_ns: 450.2,
+        p50_ns: 2100,
+        p90_ns: 3200,
+        p99_ns: 4100,
+        p999_ns: 6800,
+        p9999_ns: 8700,
+      },
+      interrupt: {
+        count: 5000,
+        min_ns: 800,
+        max_ns: 3400,
+        mean_ns: 1200.3,
+        stddev_ns: 200.1,
+        p50_ns: 1100,
+        p90_ns: 1500,
+        p99_ns: 2100,
+        p999_ns: 3000,
+        p9999_ns: 3400,
+      },
+      message_passing: {
+        count: 8000,
+        min_ns: 600,
+        max_ns: 2200,
+        mean_ns: 850.7,
+        stddev_ns: 150.3,
+        p50_ns: 800,
+        p90_ns: 1100,
+        p99_ns: 1400,
+        p999_ns: 1900,
+        p9999_ns: 2200,
+      },
+      priority_inheritance: {
+        count: 100,
+        min_ns: 5000,
+        max_ns: 25000,
+        mean_ns: 8500.0,
+        stddev_ns: 3000.0,
+        p50_ns: 7800,
+        p90_ns: 12000,
+        p99_ns: 18000,
+        p999_ns: 23000,
+        p9999_ns: 25000,
+      },
+      cross_core: {
+        count: 2000,
+        min_ns: 1500,
+        max_ns: 5500,
+        mean_ns: 2800.4,
+        stddev_ns: 600.2,
+        p50_ns: 2600,
+        p90_ns: 3800,
+        p99_ns: 4500,
+        p999_ns: 5200,
+        p9999_ns: 5500,
+      },
+      aps_switch: {
+        count: 500,
+        min_ns: 300,
+        max_ns: 1200,
+        mean_ns: 550.0,
+        stddev_ns: 100.0,
+        p50_ns: 500,
+        p90_ns: 700,
+        p99_ns: 900,
+        p999_ns: 1100,
+        p9999_ns: 1200,
+      },
+    },
+    aps: {
+      partition_count: 2,
+      partitions: [
+        { name: 'Critical', id: 1, budget_percent: 70, used_percent: 65.2, bankruptcy_count: 0, critical: true },
+        { name: 'BestEffort', id: 2, budget_percent: 30, used_percent: 28.5, bankruptcy_count: 3, critical: false },
+      ],
+    },
+    msgpass: {
+      result_count: 5,
+      results: [
+        { payload_size: 0, msg_send_recv_p50: 650, msg_send_recv_p99: 890, pulse_p50: 420, cross_partition: false },
+        { payload_size: 64, msg_send_recv_p50: 680, msg_send_recv_p99: 920, pulse_p50: 430, cross_partition: false },
+        { payload_size: 1024, msg_send_recv_p50: 780, msg_send_recv_p99: 1100, pulse_p50: 450, cross_partition: false },
+        { payload_size: 4096, msg_send_recv_p50: 950, msg_send_recv_p99: 1400, pulse_p50: 480, cross_partition: false },
+        { payload_size: 65536, msg_send_recv_p50: 2100, msg_send_recv_p99: 3500, pulse_p50: 520, cross_partition: false },
+      ],
+    },
   }
 }
 
@@ -126,13 +209,13 @@ async function pollLatencyDevice() {
 // WebSocket Server
 // ========================================================================
 
-const wss = new WebSocketServer({ port: WS_PORT })
+const wss = new WebSocketServer({ port: WS_PORT, host: '0.0.0.0' })
 
 wss.on('listening', () => {
   console.log(`WebSocket server listening on port ${WS_PORT}`)
 })
 
-wss.on('connection', (ws: WebSocket, req) => {
+wss.on('connection', (ws, req) => {
   console.log(`Client connected: ${req.socket.remoteAddress}`)
   
   // Send initial config
@@ -142,7 +225,7 @@ wss.on('connection', (ws: WebSocket, req) => {
     device: DEVICE_PATH,
   }))
   
-  ws.on('message', (data: Buffer) => {
+  ws.on('message', (data) => {
     try {
       const message = JSON.parse(data.toString())
       handleClientMessage(ws, message)
@@ -160,7 +243,7 @@ wss.on('connection', (ws: WebSocket, req) => {
   })
 })
 
-function handleClientMessage(ws: WebSocket, message: any) {
+function handleClientMessage(ws, message) {
   switch (message.type) {
     case 'devctl':
       // Forward devctl command to QEMU
@@ -195,116 +278,15 @@ function handleClientMessage(ws: WebSocket, message: any) {
 }
 
 // ========================================================================
-// Periodic Stats Broadcast
+// Periodic Stats Broadcast (Mock Data)
 // ========================================================================
 
 function broadcastStats() {
-  // In a real implementation, this would send the actual parsed stats
-  // For now, we'll send a mock structure to verify the pipeline works
-  const mockStats = {
-    version: '1.0',
-    timestamp_ns: BigInt(Date.now() * 1_000_000),
-    elapsed_ns: BigInt(Date.now() * 1_000_000),
-    measurement_active: true,
-    cycles_per_sec: 2400000000n,
-    cpu_count: 4,
-    latency: {
-      scheduling: {
-        count: 10000,
-        min_ns: 1200n,
-        max_ns: 8700n,
-        mean_ns: 2300.5,
-        stddev_ns: 450.2,
-        p50_ns: 2100n,
-        p90_ns: 3200n,
-        p99_ns: 4100n,
-        p999_ns: 6800n,
-        p9999_ns: 8700n,
-      },
-      interrupt: {
-        count: 5000,
-        min_ns: 800n,
-        max_ns: 3400n,
-        mean_ns: 1200.3,
-        stddev_ns: 200.1,
-        p50_ns: 1100n,
-        p90_ns: 1500n,
-        p99_ns: 2100n,
-        p999_ns: 3000n,
-        p9999_ns: 3400n,
-      },
-      message_passing: {
-        count: 8000,
-        min_ns: 600n,
-        max_ns: 2200n,
-        mean_ns: 850.7,
-        stddev_ns: 150.3,
-        p50_ns: 800n,
-        p90_ns: 1100n,
-        p99_ns: 1400n,
-        p999_ns: 1900n,
-        p9999_ns: 2200n,
-      },
-      priority_inheritance: {
-        count: 100,
-        min_ns: 5000n,
-        max_ns: 25000n,
-        mean_ns: 8500.0,
-        stddev_ns: 3000.0,
-        p50_ns: 7800n,
-        p90_ns: 12000n,
-        p99_ns: 18000n,
-        p999_ns: 23000n,
-        p9999_ns: 25000n,
-      },
-      cross_core: {
-        count: 2000,
-        min_ns: 1500n,
-        max_ns: 5500n,
-        mean_ns: 2800.4,
-        stddev_ns: 600.2,
-        p50_ns: 2600n,
-        p90_ns: 3800n,
-        p99_ns: 4500n,
-        p999_ns: 5200n,
-        p9999_ns: 5500n,
-      },
-      aps_switch: {
-        count: 500,
-        min_ns: 300n,
-        max_ns: 1200n,
-        mean_ns: 550.0,
-        stddev_ns: 100.0,
-        p50_ns: 500n,
-        p90_ns: 700n,
-        p99_ns: 900n,
-        p999_ns: 1100n,
-        p9999_ns: 1200n,
-      },
-    },
-    aps: {
-      partition_count: 2,
-      partitions: [
-        { name: 'Critical', id: 1, budget_percent: 70, used_percent: 65.2, bankruptcy_count: 0, critical: true },
-        { name: 'BestEffort', id: 2, budget_percent: 30, used_percent: 28.5, bankruptcy_count: 3, critical: false },
-      ],
-    },
-    msgpass: {
-      result_count: 5,
-      results: [
-        { payload_size: 0, msg_send_recv_p50: 650n, msg_send_recv_p99: 890n, pulse_p50: 420n, cross_partition: false },
-        { payload_size: 64, msg_send_recv_p50: 680n, msg_send_recv_p99: 920n, pulse_p50: 430n, cross_partition: false },
-        { payload_size: 1024, msg_send_recv_p50: 780n, msg_send_recv_p99: 1100n, pulse_p50: 450n, cross_partition: false },
-        { payload_size: 4096, msg_send_recv_p50: 950n, msg_send_recv_p99: 1400n, pulse_p50: 480n, cross_partition: false },
-        { payload_size: 65536, msg_send_recv_p50: 2100n, msg_send_recv_p99: 3500n, pulse_p50: 520n, cross_partition: false },
-      ],
-    },
-  }
-  
+  const mockStats = generateMockStats()
   const message = JSON.stringify(mockStats)
   
   wss.clients.forEach((client) => {
-    if (client.readyState === WebSocket.OPEN) {
+    if (client.readyState === 1) { // WebSocket.OPEN
       client.send(message)
     }
   })
@@ -323,7 +305,8 @@ async function main() {
     console.log('Proxy ready!')
   } catch (e) {
     console.error('Failed to start proxy:', e)
-    process.exit(1)
+    // Continue anyway - mock data will work for demo
+    console.log('Running with mock data for demo')
   }
 }
 

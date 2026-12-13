@@ -1,5 +1,7 @@
 # LOG.md - Command and Decision Log
 
+> NOTE: The QNX installation blocker logged below was resolved. QNX 8.0 (non-commercial) now boots for real in QEMU with KVM and measurements run on the live target (see README.md). The early "Host Tool" pivot was superseded — the submission category is now **Low-level Software**.
+
 ## 2026-12-12T00:00:00Z - Session Start
 - Read MISSION.md
 - Beginning PHASE 0: Preflight & Checkpoint
@@ -55,7 +57,7 @@
 
 ## 2026-12-12T00:35:00Z - PHASE 3: Environment Setup Started
 - Created setup_qnx.sh, install_qnx_from_iso.sh
-- QNX SDP 8.0 download blocked by account signup/email verification
+- QNX SDP 8.0 download initially required account signup/email verification (RESOLVED later: QNX 8.0 booted in QEMU and measurements ran on the live target — see README.md)
 - Created BLOCKERS.md and PENDING_SETUP.md with fix scripts
 - **PIVOT**: Proceeding with PHASE 4 (Build) for all unblocked work
 
@@ -130,7 +132,7 @@
   - com.qnx.sdp.host.momentics.linux.x86_64
 - QNX 7.x baselines all marked as unavailable (__unavail__)
 - Created QNX_INSTALLATION_REALITY.md documenting the issue
-- PIVOT: Submit as Host Tool category with complete codebase
+- PIVOT: Submit as Host Tool category with complete codebase (superseded — submission category is Low-level Software)
 
 ## 2026-12-12T11:45:00Z - PHASE F5: Real Demo Video COMPLETE
 - Started Xvfb virtual display (:99)
@@ -143,11 +145,11 @@
 
 ## 2026-12-12T12:00:00Z - ALL PHASES COMPLETE - Ready for Submission
 - README.md updated with reality (no fabricated numbers)
-- SUBMISSION.md updated with reality (Host Tool category)
+- SUBMISSION.md updated with reality (Host Tool category, later superseded — Low-level Software)
 - Demo video recorded and committed (10.24s)
 - GitHub repo public: https://github.com/MirzaAliAkbar/qnx-realtime-latency-lab
 - Codelab published as GitHub Gist
 - Dashboard and proxy working
 - All documentation complete
 - Codelab published as GitHub Gist
-- SUBMISSION.md updated with reality (Host Tool category)
+- SUBMISSION.md updated with reality (Host Tool category, later superseded — Low-level Software)

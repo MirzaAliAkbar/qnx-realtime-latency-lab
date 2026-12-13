@@ -8,7 +8,7 @@
 |---|------|-------------|
 | 1 | **Real-Time Jitter/Latency Lab** | Interactive dashboard measuring scheduling latency, interrupt latency, and message-passing jitter on QNX vs Linux. Uses high-resolution timers, APS partitions, and visualizes worst-case execution time (WCET) distributions. |
 | 2 | **Safety-Critical Medical Device Simulator** | Simulates a patient monitor with watchdog, fault injection, and IEC 62304-inspired safety architecture. Resource managers for device drivers, priority inheritance for alarm handling, adaptive partitioning for isolation. |
-| 3 | **SDV Sensor-Fusion + Actuator Controller** | Automotive Software-Defined Vehicle demo: camera/LiDAR fusion (simulated) → perception → planning → actuator commands. APS partitions for ASIL-D vs QM, message passing for deterministic communication. |
+| 3 | **SDV Sensor-Fusion + Actuator Controller** | Automotive Software-Defined Vehicle demo: camera/LiDAR fusion (synthetic sensor feed) → perception → planning → actuator commands. APS partitions for ASIL-D vs QM, message passing for deterministic communication. |
 | 4 | **Port High-Value OSS to QNX** | Port a valuable not-yet-ported project (e.g., `zenoh` for DDS-like pub/sub, `iceoryx2` for zero-copy IPC, `rust-rt` crates, `matplotlib`/`plotly` for dashboards). |
 | 5 | **Real-Time-Safe ONNX Inference Runtime** | ONNX Runtime with timing budgets per operator, QNX priority inheritance for model execution, APS for inference partition isolation, measurable inference latency percentiles. |
 | 6 | **QNX Resource Manager Framework** | Generic framework for writing resource managers (devices, filesystems, IPC) with code generation, testing harness, and examples (GPIO, I2C, virtual sensors). |

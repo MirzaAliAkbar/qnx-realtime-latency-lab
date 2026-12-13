@@ -10,22 +10,20 @@
 
 ## Current State
 
-All 11 hackathon phases have been executed and documented. The project is **code-complete** with all deliverables created. Only manual actions requiring user credentials (QNX download, YouTube upload, GitHub push, Devpost submission) remain.
+All 11 hackathon phases have been executed and documented. The project is **code-complete and measured on a live QNX 8.0 target**. Only manual actions requiring user credentials (YouTube upload, GitHub push, Devpost submission) remain.
 
 ---
 
 ## Immediate Next Steps (Priority Order)
 
-### 1. QNX SDP 8.0 Installation (BLOCKER)
+### 1. QNX 8.0 Target (RESOLVED)
+QNX 8.0 (non-commercial) now boots for real in QEMU with KVM; the measurement binary
+`/tmp/qnx_latency_measure` (27,808 bytes) runs on the target and streams real frames
+(`source:"qnx-real"`) to the dashboard. See README.md.
 ```bash
-# Manual: Download ISO from https://www.qnx.com/products/qnx-everywhere/
-# Save as: ~/qnx-hackathon/qnx_sdp/qnxsdp-8.0-linux-x86_64.iso
-
-# Then run:
-cd ~/qnx-hackathon
-./scripts/install_qnx_from_iso.sh
-source /opt/qnx/8.0/qnxsdp-env.sh
-qcc -V  # Verify
+# Verify the live target:
+ssh -p 2222 root@127.0.0.1 'uname -a'
+# QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
 ```
 
 ### 2. Record Demo Video
@@ -83,7 +81,7 @@ gh repo create qnx-realtime-latency-lab --public --source=. --push
 | `SUBMISSION.md` | Devpost form pre-filled |
 | `DEMO_SCRIPT.md` | Video storyboard + ffmpeg commands |
 | `YOUTUBE.md` | YouTube metadata + upload script |
-| `PENDING_SETUP.md` | Blocker fix scripts |
+| `PENDING_SETUP.md` | Historical blocker notes |
 | `ARCHITECTURE.md` | Full system design |
 | `DECISIONS.md` | Ideation scoring matrix |
 | `TESTING.md` | Test plan + harness |
@@ -116,8 +114,8 @@ qnx-realtime-latency-lab/
 ├── FINAL_REPORT.md       # Final summary
 ├── STATE.md              # This session state
 ├── LOG.md                # Command log
-├── BLOCKERS.md           # Active blockers
-├── PENDING_SETUP.md      # Blocker fix scripts
+├── BLOCKERS.md           # Blocker history (Blocker 1 resolved)
+├── PENDING_SETUP.md      # Historical blocker notes
 └── HANDOFF.md            # This file
 ```
 

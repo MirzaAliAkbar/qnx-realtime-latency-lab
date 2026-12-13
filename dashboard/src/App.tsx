@@ -66,6 +66,7 @@ interface DashboardData {
   latency: LatencyData
   aps: APSData
   msgpass: MsgPassData
+  simulated?: boolean
 }
 
 const LATENCY_TYPES = [
@@ -83,18 +84,45 @@ function formatNs(ns: number): string {
   return `${(ns / 1000000).toFixed(2)} ms`
 }
 
+// Number of live samples kept for each rolling chart series.
+const HISTORY_LENGTH = 120
+
 export function App() {
   const [data, setData] = useState<DashboardData | null>(null)
   const [connected, setConnected] = useState(false)
   const [selectedTypes, setSelectedTypes] = useState<string[]>(
     LATENCY_TYPES.map(t => t.key)
   )
+  // Rolling time-series per latency type, appended on every WebSocket message.
+  const [history, setHistory] = useState<Record<string, number[]>>({})
   
   const handleMessage = useCallback((event: MessageEvent) => {
     try {
-      const parsed = JSON.parse(event.data) as DashboardData
+      const parsed = JSON.parse(event.data) as DashboardData & { type?: string }
+      // Ignore control frames (e.g. the initial {type:'config'}) and any frame
+      // that does not carry a latency block; only real measurement frames
+      // update the dashboard state.
+      if (parsed.type === 'config' || !parsed.latency) return
       setData(parsed)
       setConnected(true)
+      
+      if (parsed.latency) {
+        setHistory(prev => {
+          const next: Record<string, number[]> = { ...prev }
+          for (const [key, stats] of Object.entries(parsed.latency)) {
+            if (!stats) continue
+            const series = (next[key] ?? []).slice()
+            // Hold the last value when a counter reports no new samples yet.
+            const value = stats.count === 0
+              ? (series[series.length - 1] ?? 0)
+              : stats.mean_ns
+            series.push(value)
+            if (series.length > HISTORY_LENGTH) series.shift()
+            next[key] = series
+          }
+          return next
+        })
+      }
     } catch (e) {
       console.error('Failed to parse WebSocket message:', e)
     }
@@ -158,6 +186,11 @@ export function App() {
             <span className="text-sm">
               {data.measurement_active ? 'MEASURING' : 'IDLE'}
             </span>
+            {data.simulated && (
+              <span className="text-xs font-bold text-yellow-400 px-3 py-1 bg-yellow-500/20 border border-yellow-500/30 rounded animate-pulse">
+                ⚠ SIMULATED DATA
+              </span>
+            )}
             <span className="text-gray-500 text-sm px-2 py-1 bg-gray-800 rounded">
               {formatNs(data.elapsed_ns)} elapsed
             </span>
@@ -194,6 +227,7 @@ export function App() {
                   key={key}
                   title={typeInfo.label}
                   stats={stats}
+                  history={history[key] ?? []}
                   color={typeInfo.color}
                   unit={typeInfo.unit}
                 />
@@ -245,6 +279,9 @@ export function App() {
           <span>QNX Real-Time Latency Lab v1.0</span>
           <span>WebSocket: {connected ? '🟢 Connected' : '🔴 Disconnected'}</span>
           <span>CPU: {data.cpu_count} cores • {data.cycles_per_sec.toLocaleString()} Hz</span>
+          {data.simulated && (
+            <span className="text-yellow-400">⚠ SIMULATED MODE - QEMU/QNX NOT REQUIRED</span>
+          )}
         </div>
       </footer>
     </div>

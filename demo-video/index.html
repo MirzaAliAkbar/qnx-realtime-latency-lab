@@ -237,7 +237,7 @@
           <div class="detail" style="margin-top: 18px; color: #ccc; line-height: 2;">
             ✓ Official QNX 8.0 image booted in QEMU (KVM)<br>
             ✓ 6 latency types measured on the live kernel<br>
-            ✓ WebSocket proxy → React dashboard, live<br>
+            ✓ AI anomaly detection over real frames (median/MAD)<br>
             ✓ Every number recorded from the target
           </div>
           <div class="detail" style="margin-top: 22px; color: var(--accent); font-family: var(--font-display);">
@@ -253,30 +253,37 @@
       <div class="caption clip" data-start="26" data-duration="6" data-track-index="1" id="cap-2">
         One C program measures <strong>six latency types</strong> on the target
       </div>
-      <div class="caption clip" data-start="44" data-duration="6" data-track-index="1" id="cap-3">
+      <div class="caption clip" data-start="44" data-duration="5" data-track-index="1" id="cap-3">
         <strong>60 real rounds</strong> stream to the dashboard over WebSocket
       </div>
-      <div class="caption clip" data-start="58" data-duration="6" data-track-index="1" id="cap-4">
-        Scheduling <strong>4.2–12.3 µs</strong> · message passing <strong>11.3–38.4 µs</strong> on 4 cores
+      <div class="caption clip" data-start="49" data-duration="7" data-track-index="1" id="cap-4">
+        Six latency charts + <strong>AI Telemetry Diagnostics</strong>, same frames
       </div>
-      <div class="caption clip" data-start="74" data-duration="6" data-track-index="1" id="cap-5">
-        APS partitions and <strong>message-passing</strong> benchmarks from the real target
+      <div class="caption clip" data-start="56" data-duration="6" data-track-index="1" id="cap-5">
+        <strong>Median/MAD baseline</strong> — each metric vs its own recent history
       </div>
-      <div class="caption clip" data-start="92" data-duration="6" data-track-index="1" id="cap-6">
-        Every number here is measured on the live QNX 8.0 kernel
+      <div class="caption clip" data-start="62" data-duration="8" data-track-index="1" id="cap-6">
+        A drifting metric is flagged <strong>⚠ ANOMALY</strong> and named — live
+      </div>
+      <div class="caption clip" data-start="72" data-duration="8" data-track-index="1" id="cap-8">
+        APS budgets and <strong>message-passing</strong> latency by payload size
+      </div>
+      <div class="caption clip" data-start="84" data-duration="8" data-track-index="1" id="cap-9">
+        Nothing simulated — charts, budgets and anomaly from the same rounds
       </div>
       <div class="caption clip" data-start="100" data-duration="6" data-track-index="1" id="cap-7">
         Category: <strong>Low-level Software</strong> · QNX-specific bonus
       </div>
 
       <!-- Voiceover: edge-tts neural narration (en-US-AndrewNeural) -->
-      <audio id="vo-1" class="clip" data-start="0.5"   data-duration="8.664"  data-track-index="2" data-volume="1" src="audio/vo1.wav"></audio>
-      <audio id="vo-2" class="clip" data-start="9.5"   data-duration="24.024" data-track-index="2" data-volume="1" src="audio/vo2.wav"></audio>
-      <audio id="vo-3" class="clip" data-start="34.0"  data-duration="21.432" data-track-index="2" data-volume="1" src="audio/vo3.wav"></audio>
-      <audio id="vo-4" class="clip" data-start="56.0"  data-duration="17.520" data-track-index="2" data-volume="1" src="audio/vo4.wav"></audio>
-      <audio id="vo-5" class="clip" data-start="74.0"  data-duration="9.072"  data-track-index="2" data-volume="1" src="audio/vo5.wav"></audio>
-      <audio id="vo-7" class="clip" data-start="84.0"  data-duration="11.160" data-track-index="2" data-volume="1" src="audio/vo7.wav"></audio>
-      <audio id="vo-6" class="clip" data-start="104.0" data-duration="9.024"  data-track-index="2" data-volume="1" src="audio/vo6.wav"></audio>
+      <audio id="vo-1" class="clip" data-start="0.5"   data-duration="4.992"  data-track-index="2" data-volume="1" src="audio/vo1.wav"></audio>
+      <audio id="vo-2" class="clip" data-start="9.5"   data-duration="16.176" data-track-index="2" data-volume="1" src="audio/vo2.wav"></audio>
+      <audio id="vo-3" class="clip" data-start="26.5"  data-duration="15.768" data-track-index="2" data-volume="1" src="audio/vo3.wav"></audio>
+      <audio id="vo-4" class="clip" data-start="44.5"  data-duration="18.456" data-track-index="2" data-volume="1" src="audio/vo4.wav"></audio>
+      <audio id="vo-5" class="clip" data-start="66.0"  data-duration="9.984"  data-track-index="2" data-volume="1" src="audio/vo5.wav"></audio>
+      <audio id="vo-7" class="clip" data-start="78.0"  data-duration="8.832"  data-track-index="2" data-volume="1" src="audio/vo7.wav"></audio>
+      <audio id="vo-8" class="clip" data-start="88.0"  data-duration="10.680" data-track-index="2" data-volume="1" src="audio/vo8.wav"></audio>
+      <audio id="vo-6" class="clip" data-start="104.0" data-duration="8.760"  data-track-index="2" data-volume="1" src="audio/vo6.wav"></audio>
       <!-- Background music bed (synthesized ambient pad, subtle) -->
       <audio id="bg"   class="clip" data-start="0"     data-duration="120"    data-track-index="3" data-volume="1" src="audio/bg.wav"></audio>
     </div>
@@ -343,10 +350,12 @@
       const captions = [
         { id: "#cap-1", start: 6, dur: 6 },
         { id: "#cap-2", start: 26, dur: 6 },
-        { id: "#cap-3", start: 44, dur: 6 },
-        { id: "#cap-4", start: 58, dur: 6 },
-        { id: "#cap-5", start: 74, dur: 6 },
-        { id: "#cap-6", start: 92, dur: 6 },
+        { id: "#cap-3", start: 44, dur: 5 },
+        { id: "#cap-4", start: 49, dur: 7 },
+        { id: "#cap-5", start: 56, dur: 6 },
+        { id: "#cap-6", start: 62, dur: 8 },
+        { id: "#cap-8", start: 72, dur: 8 },
+        { id: "#cap-9", start: 84, dur: 8 },
         { id: "#cap-7", start: 100, dur: 6 },
       ];
       captions.forEach(cap => {

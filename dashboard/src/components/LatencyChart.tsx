@@ -67,7 +67,7 @@ function LatencyChartImpl({ title, stats, history, color, unit }: LatencyChartPr
   ]
 
   return (
-    <div className="card p-4 h-64 flex flex-col">
+    <div className="latency-card">
       <div className="flex items-center justify-between mb-2.5">
         <h3 className="font-semibold text-sm text-gray-100 flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: color }} />

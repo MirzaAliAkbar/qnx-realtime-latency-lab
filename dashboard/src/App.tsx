@@ -186,9 +186,9 @@ export function App() {
   )
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100 font-mono">
+    <div className="h-screen flex flex-col overflow-hidden bg-gray-950 text-gray-100 font-mono">
       {/* Header */}
-      <header className="bg-gray-900/80 backdrop-blur border-b border-gray-800 px-6 py-3 sticky top-0 z-20">
+      <header className="bg-gray-900/80 backdrop-blur border-b border-gray-800 px-6 py-3 z-20 flex-shrink-0">
         <div className="w-full flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-gradient-to-br from-teal-400 to-teal-600 rounded-xl flex items-center justify-center font-bold text-sm text-gray-950 shadow-lg shadow-teal-500/20">
@@ -238,7 +238,7 @@ export function App() {
 
       {/* KPI strip */}
       {kpis && (
-        <div className="border-b border-gray-800 bg-gray-900/40 px-6 py-3">
+        <div className="border-b border-gray-800 bg-gray-900/40 px-6 py-3 flex-shrink-0">
           <div className="w-full grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
             <div className="stat-tile">
               <div className="stat-label">Scheduling Mean</div>
@@ -265,7 +265,7 @@ export function App() {
       )}
 
       {/* Main Content */}
-      <main className="w-full p-4 grid grid-cols-12 gap-4">
+      <main className="w-full p-4 grid grid-cols-12 gap-4 flex-1 min-h-0 overflow-y-auto">
         {/* Left column: latency charts + control panels */}
         <div className="col-span-12 xl:col-span-8 flex flex-col gap-4">
           <section>
@@ -326,7 +326,7 @@ export function App() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-gray-800 bg-gray-900/60 px-6 py-3">
+      <footer className="border-t border-gray-800 bg-gray-900/60 px-6 py-3 flex-shrink-0">
         <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
           <span>QNX Real-Time Latency Lab v1.0</span>
           <span>WebSocket: {connected ? '🟢 Connected' : '🔴 Disconnected'}</span>

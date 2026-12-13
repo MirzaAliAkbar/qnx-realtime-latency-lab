@@ -42,6 +42,20 @@
   .pill {
     @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border;
   }
+
+  /* Latency chart card. Height is fixed at the reference 1920x1080 frame and
+     shrinks only on shorter viewports so the dashboard stays on one screen. */
+  .latency-card {
+    @apply card p-4 flex flex-col;
+    height: 16rem;
+  }
+}
+
+/* Height-responsive: shorter screens (laptops, 16:9 900/768) keep every panel
+   visible without clipping. 1920x1080 is unaffected. */
+@media (max-height: 1024px) {
+  .latency-card { height: 10.5rem; }
+  .section-title { margin-bottom: 0.5rem; }
 }
 
 /* Custom scrollbar */

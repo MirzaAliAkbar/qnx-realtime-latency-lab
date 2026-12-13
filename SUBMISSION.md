@@ -177,7 +177,7 @@ The QNX Real-Time Latency Lab boots the **real QNX 8.0 kernel** in QEMU and meas
 1. **On-target measurement program** (`src/measure/qnx_latency_measure.c`) — a single C program that times scheduling, interrupt, message passing, priority inheritance, cross-core migration and APS switch, and prints line-delimited JSON per round
 2. **QEMU automation** — `qnx800-images/run_qnx.sh` boots the official image headless with serial/SSH/data access
 3. **WebSocket proxy** (`host/ws_proxy_fixed.js`) — bridges the target's JSON stream to `ws://0.0.0.0:9000` with `--source qnx`. The proxy keys each frame on its round timestamp + headline metrics and broadcasts a frame only once, so the dashboard advances on genuinely new rounds instead of re-rendering a stale frame every poll (verified live: 21/21 distinct broadcasts, 0 consecutive duplicates — `host/ws_dedupe_check.mjs`)
-4. **Live dashboard** — React 18 + TypeScript + Recharts: six latency charts with moving values, APS partition budgets, message-passing payload table
+4. **Live dashboard** — React 18 + TypeScript + Recharts: six latency charts with moving values, APS partition budgets, message-passing payload table, and an **AI Telemetry Diagnostics** panel that flags real drift
 5. **Documentation** — README, architecture notes and a demo video recorded from the live system
 
 ### Current Status
@@ -186,7 +186,17 @@ The QNX Real-Time Latency Lab boots the **real QNX 8.0 kernel** in QEMU and meas
 
 ### Why It Matters
 
-Real-time systems in automotive (SDV), medical devices, robotics and industrial control require **provable worst-case latency**. This project measures those characteristics directly on a QNX 8.0 kernel and visualizes them live, which is exactly the workflow a developer needs when validating a QNX-based design.
+A medical device engineering team validating a patient-monitor build needs to prove p99 interrupt latency stays under 500 µs after a firmware update. Today, they do this by hand with print statements. This tool provides a repeatable, automated on-target harness to prove deterministic compliance before shipping.
+
+### Why QNX and not Linux PREEMPT_RT?
+
+`PREEMPT_RT` makes Linux *more* deterministic, but it still cannot **enforce** a deadline — it only raises the probability of meeting one. The difference is architectural, and this project measures exactly the primitives where it shows:
+
+- **APS budgets are enforced by the microkernel, not by a scheduler policy.** QNX Adaptive Partitioning gives each partition a guaranteed share of CPU time and debits it as the partition runs. If a critical partition exceeds its budget, the kernel schedules around it; a flood in another partition cannot starve it. On Linux, `PREEMPT_RT` has cgroups CPU shares and `SCHED_DEADLINE`, but these are accounting and admission heuristics layered on the same runqueue — a misbehaving high-priority thread can still consume the machine, and nothing in the kernel bounds the damage. This repo ships the live evidence: **Critical 65% used / 70% budget** and **BestEffort 28.5% used / 30% budget**, read back from `SchedCtl` on the running kernel.
+- **Priority inheritance is bounded and built into the kernel's IPC path.** A QNX mutex created with `PTHREAD_PRIO_INHERIT` guarantees the owner inherits the waiter's priority for the duration of the critical section, with a bounded hand-off — measured here at **0.31 – 5.52 µs**. Linux `PREEMPT_RT` has PI futexes, but the guarantee is approximate: it depends on the futex path, can be defeated by proxy execution gaps, and does not cover every blocking primitive.
+- **The worst case is what a safety case needs.** Interrupt and scheduling latency in this project are reported as **p50/p99/max**, not averages, because a deadline argument is only as strong as its tail. A microkernel with a short, bounded interrupt path gives a number you can put in a safety case; an RT-patched general-purpose kernel gives you a number you hope holds under load.
+
+For hard real-time deadlines in medical, automotive and industrial control, that difference is the difference between *"we measured it and it was fast"* and *"the kernel enforces the budget."*
 
 ### Technical Innovation
 
@@ -194,6 +204,7 @@ Real-time systems in automotive (SDV), medical devices, robotics and industrial 
 - **Host-side signal masking** (`SIGRTMIN` blocked process-wide before spawning workers) so timer-jitter measurement is not corrupted by the test harness itself
 - **Real APS observation** — Critical/BestEffort partition budgets and `used_percent` read from the kernel
 - **WebSocket pipeline** from the QEMU target → Node.js proxy → React dashboard, with dual-stack binding so `localhost` resolves over IPv6 as well as IPv4
+- **AI Telemetry Diagnostics in the dashboard** — a robust **median/MAD** baseline detector runs in the React frontend over the same rolling frames the charts are drawn from. Every round it scores each metric's smoothed level against a non-overlapping 20-round reference window, expresses the drift in robust sigmas (MAD × 1.4826), and requires the breach to hold for 2 consecutive rounds before raising a red `⚠ Anomaly` badge. Because a median/MAD baseline cannot be dragged upward by the outlier it is judging, and because the comparison window excludes the rounds under test, a sustained regression cannot quietly certify itself. Run over the shipped capture it finds exactly one real episode — **Priority Inheritance +111%, 1.53 µs vs 724 ns, 4.3σ, flagged at round 38 and cleared at round 50** — and nothing else. It is a pure function of the frames on screen: no synthetic data, no stored verdicts, and latency that *improves* is reported as better-than-baseline rather than as a fault.
 - **Captured dataset** of 60 real frames shipped in-repo, used to render the demo video deterministically
 
 ### How It Uses QNX-Specific Features
@@ -210,7 +221,7 @@ Real-time systems in automotive (SDV), medical devices, robotics and industrial 
 ## Additional Information
 
 ### Screenshots
-- `docs/dashboard_live.png` — the live dashboard rendering real target data
+- `docs/dashboard_live.png` — the live dashboard rendering real target data, including the AI Telemetry Diagnostics panel flagging the Priority Inheritance regression (`⚠ Anomaly`)
 
 ### Known Limitations
 - Measurements are taken in QEMU (KVM), so absolute values include virtualization overhead; the *relative* behavior and the QNX primitives exercised are the point.

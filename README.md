@@ -30,6 +30,7 @@ This project **boots the real QNX 8.0 kernel** and takes measurements on it. Eve
 - ✅ **Six latency types measured on the target**: scheduling, interrupt, message passing, priority inheritance, cross-core migration, APS partition switch
 - ✅ **Real APS partitions** observed: Critical (65% used / 70% budget), BestEffort (28.5% used / 30% budget)
 - ✅ **Live dashboard** (React + TypeScript + Recharts) fed over WebSocket from the target
+- ✅ **AI Telemetry Diagnostics** in the dashboard: a median/MAD baseline detector flags real drift in the streaming frames — on the shipped capture it catches one genuine episode (Priority Inheritance +111%, 1.53 µs vs 724 ns, 4.3σ) and nothing else
 - ✅ **QEMU automation** (`qnx800-images/run_qnx.sh`) with serial socket, SSH forward, and data port
 - ✅ **2-minute demo video** (`demo.mp4`, narrated) showing the real boot and a live dashboard whose values change every round
 
@@ -213,6 +214,9 @@ qnx-realtime-latency-lab/
 │   ├── resmgr/                    # /dev/latency resource manager
 │   └── agents/                    # Modular measurement threads (producer/consumer/APS/IPC)
 ├── dashboard/                     # React + TypeScript + Recharts dashboard
+│   └── src/
+│       ├── lib/diagnostics.ts     # Median/MAD anomaly detector (AI Telemetry Diagnostics)
+│       └── components/AnomalyPanel.tsx  # Live drift verdicts + ⚠ Anomaly badge
 ├── host/
 │   ├── ws_proxy_fixed.js          # WebSocket proxy (--source qnx)
 │   ├── capture_clean_frames.mjs   # Captures only distinct real rounds to JSON

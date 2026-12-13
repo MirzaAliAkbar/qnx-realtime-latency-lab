@@ -114,7 +114,7 @@
   .latency-card { padding: 10px 12px; }
   main { padding: 10px 14px !important; gap: 10px !important; }
   .section-title { margin-bottom: 6px; }
-  .aps-panel .stat-tile, .msg-panel .stat-tile { padding: 6px 8px; }
+  .aps-panel .stat-tile, .msg-panel .stat-tile, .ai-panel .stat-tile { padding: 6px 8px; }
   .msg-panel table { font-size: 11px !important; }
   .msg-panel .py-fluid { padding-top: 3px; padding-bottom: 3px; }
 }
@@ -208,10 +208,12 @@
      were the last 19px of overflow. */
   main > div { gap: 6px !important; }
   main section > div.grid { gap: 6px !important; }
-  .aps-panel .card, .msg-panel .card { padding: 5px 7px; }
-  .aps-panel .stat-tile, .msg-panel .stat-tile { padding: 1px 5px; }
-  .aps-panel .stat-label, .msg-panel .stat-label { font-size: 8px; }
+  .aps-panel .card, .msg-panel .card, .ai-panel .card { padding: 5px 7px; }
+  .aps-panel .stat-tile, .msg-panel .stat-tile, .ai-panel .stat-tile { padding: 1px 5px; }
+  .aps-panel .stat-label, .msg-panel .stat-label, .ai-panel .stat-label { font-size: 8px; }
   .aps-panel .stat-value { font-size: 14px; }
+  .ai-panel .pill { padding: 0 5px; font-size: 8.5px !important; }
+  .ai-panel .icon-badge { width: 16px; height: 16px; font-size: 8px; }
   .msg-panel table { font-size: 10px !important; }
   .msg-panel th, .msg-panel td { padding-top: 1px !important; padding-bottom: 1px !important; }
   .msg-panel .pill { padding: 0 5px; font-size: 8px !important; }

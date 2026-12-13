@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo } from 'react'
 import { LatencyChart } from './components/LatencyChart'
 import { APSPartitionView } from './components/APSPartitionView'
 import { MsgPassBenchTable } from './components/MsgPassBenchTable'
+import { AnomalyPanel } from './components/AnomalyPanel'
 import { ConfigPanel } from './components/ConfigPanel'
 import { ExportPanel } from './components/ExportPanel'
 import { useWebSocket } from './hooks/useWebSocket'
@@ -166,6 +167,13 @@ export function App() {
     }
   }, [data])
 
+  // Stable key→label map for the diagnostics panel. Declared above the
+  // early return so the hook order never changes when data arrives.
+  const metricLabels = useMemo(
+    () => Object.fromEntries(LATENCY_TYPES.map(t => [t.key, t.label])),
+    []
+  )
+
   if (!data) {
     return (
       <div className="min-h-screen bg-gray-950 text-gray-100 flex items-center justify-center">
@@ -305,8 +313,12 @@ export function App() {
           </div>
         </div>
 
-        {/* Right column: APS + Message Passing */}
+        {/* Right column: diagnostics + APS + Message Passing */}
         <div className="col-span-12 xl:col-span-4 flex flex-col gap-3 md:gap-4 min-w-0">
+          <section className="ai-panel">
+            <AnomalyPanel history={history} labels={metricLabels} />
+          </section>
+
           <section className="aps-panel">
             <h2 className="section-title">
               <span className="icon-badge bg-purple-500/15 text-purple-400">⚡</span>

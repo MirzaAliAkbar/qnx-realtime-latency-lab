@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { LatencyChart } from './components/LatencyChart'
 import { APSPartitionView } from './components/APSPartitionView'
 import { MsgPassBenchTable } from './components/MsgPassBenchTable'
@@ -95,7 +95,7 @@ export function App() {
   )
   // Rolling time-series per latency type, appended on every WebSocket message.
   const [history, setHistory] = useState<Record<string, number[]>>({})
-  
+
   const handleMessage = useCallback((event: MessageEvent) => {
     try {
       const parsed = JSON.parse(event.data) as DashboardData & { type?: string }
@@ -105,7 +105,7 @@ export function App() {
       if (parsed.type === 'config' || !parsed.latency) return
       setData(parsed)
       setConnected(true)
-      
+
       if (parsed.latency) {
         setHistory(prev => {
           const next: Record<string, number[]> = { ...prev }
@@ -127,7 +127,7 @@ export function App() {
       console.error('Failed to parse WebSocket message:', e)
     }
   }, [])
-  
+
   const { sendMessage } = useWebSocket('ws://localhost:9000', {
     onOpen: () => setConnected(true),
     onClose: () => setConnected(false),
@@ -135,152 +135,204 @@ export function App() {
     reconnect: true,
     reconnectInterval: 3000,
   })
-  
+
   // Send config updates
   const updateConfig = useCallback((config: Partial<DashboardData>) => {
     sendMessage(JSON.stringify({ type: 'config', ...config }))
   }, [sendMessage])
-  
+
   // Start/stop measurement
   const toggleMeasurement = useCallback((active: boolean) => {
-    sendMessage(JSON.stringify({ 
-      type: 'devctl', 
-      command: active ? 'LATENCY_DEVCTL_START' : 'LATENCY_DEVCTL_STOP' 
+    sendMessage(JSON.stringify({
+      type: 'devctl',
+      command: active ? 'LATENCY_DEVCTL_START' : 'LATENCY_DEVCTL_STOP'
     }))
   }, [sendMessage])
-  
+
+  // Derived KPI values computed in render (no derived state to keep in sync).
+  const kpis = useMemo(() => {
+    if (!data) return null
+    const active = Object.values(data.latency).filter(s => s && s.count > 0)
+    const worstP99 = active.length ? Math.max(...active.map(s => s.p99_ns)) : 0
+    const msgP50 = data.msgpass?.results?.length
+      ? Math.min(...data.msgpass.results.map(r => r.msg_send_recv_p50))
+      : 0
+    return {
+      schedMean: data.latency.scheduling?.mean_ns ?? 0,
+      worstP99,
+      msgP50,
+      partitions: data.aps?.partitions?.length ?? 0,
+      samples: data.latency.scheduling?.count ?? 0,
+    }
+  }, [data])
+
   if (!data) {
     return (
-      <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center">
+      <div className="min-h-screen bg-gray-950 text-gray-100 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-4 border-teal-400 border-t-transparent mx-auto mb-4"></div>
+          <div className="animate-spin rounded-full h-16 w-16 border-4 border-teal-400 border-t-transparent mx-auto mb-6"></div>
           <h1 className="text-2xl font-bold">QNX Latency Lab</h1>
-          <p className="text-gray-400 mt-2">Connecting to target...</p>
-          <p className="text-gray-500 text-sm mt-4">WebSocket: {connected ? 'Connected' : 'Connecting...'}</p>
+          <p className="text-gray-400 mt-2">Connecting to target…</p>
+          <p className="text-gray-500 text-sm mt-4">
+            WebSocket: {connected ? '🟢 Connected' : 'Connecting…'}
+          </p>
         </div>
       </div>
     )
   }
-  
-  const latencyEntries = Object.entries(data.latency).filter(([key]) => 
+
+  const latencyEntries = Object.entries(data.latency).filter(([key]) =>
     selectedTypes.includes(key)
   )
-  
+
   return (
-    <div className="min-h-screen bg-gray-950 text-white font-mono">
+    <div className="min-h-screen bg-gray-950 text-gray-100 font-mono">
       {/* Header */}
-      <header className="bg-gray-900 border-b border-gray-800 px-6 py-4 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-10 h-10 bg-teal-500 rounded-lg flex items-center justify-center font-bold text-xl">
+      <header className="bg-gray-900/80 backdrop-blur border-b border-gray-800 px-6 py-3 sticky top-0 z-20">
+        <div className="w-full flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-gradient-to-br from-teal-400 to-teal-600 rounded-xl flex items-center justify-center font-bold text-sm text-gray-950 shadow-lg shadow-teal-500/20">
               QNX
             </div>
             <div>
-              <h1 className="text-2xl font-bold">Real-Time Latency Lab</h1>
-              <p className="text-gray-400 text-sm">QNX 8.0 • Microkernel • Deterministic</p>
+              <h1 className="text-xl font-bold leading-tight">Real-Time Latency Lab</h1>
+              <p className="text-gray-400 text-xs">QNX 8.0 · Microkernel · Deterministic</p>
             </div>
           </div>
-          
-          <div className="flex items-center gap-4">
-            <div className={`w-3 h-3 rounded-full ${data.measurement_active ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
-            <span className="text-sm">
+
+          <div className="flex items-center gap-3">
+            <span className={`pill ${
+              data.measurement_active
+                ? 'border-green-500/40 bg-green-500/10 text-green-400'
+                : 'border-gray-700 bg-gray-800/60 text-gray-400'
+            }`}>
+              <span className={`w-2 h-2 rounded-full ${
+                data.measurement_active ? 'bg-green-500 status-live' : 'bg-gray-500'
+              }`} />
               {data.measurement_active ? 'MEASURING' : 'IDLE'}
             </span>
+
+            <span className="pill border-gray-700 bg-gray-800/60 text-gray-300">
+              ⏱ {formatNs(data.elapsed_ns)} elapsed
+            </span>
+
             {data.simulated && (
-              <span className="text-xs font-bold text-yellow-400 px-3 py-1 bg-yellow-500/20 border border-yellow-500/30 rounded animate-pulse">
+              <span className="pill border-yellow-500/40 bg-yellow-500/10 text-yellow-400">
                 ⚠ SIMULATED DATA
               </span>
             )}
-            <span className="text-gray-500 text-sm px-2 py-1 bg-gray-800 rounded">
-              {formatNs(data.elapsed_ns)} elapsed
-            </span>
+
             <button
               onClick={() => toggleMeasurement(!data.measurement_active)}
-              className={`px-4 py-2 rounded font-mono text-sm ${data.measurement_active 
-                ? 'bg-red-600 hover:bg-red-700' 
-                : 'bg-green-600 hover:bg-green-700'}`}
+              className={`px-4 py-1.5 rounded-lg font-mono text-sm font-semibold transition-colors ${
+                data.measurement_active
+                  ? 'bg-red-600 hover:bg-red-700 text-white'
+                  : 'bg-green-600 hover:bg-green-700 text-white'
+              }`}
             >
               {data.measurement_active ? 'STOP' : 'START'}
             </button>
           </div>
         </div>
       </header>
-      
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto p-6 space-y-6">
-        {/* Latency Charts Grid */}
-        <section>
-          <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-            <span className="w-8 h-8 bg-teal-500/20 rounded flex items-center justify-center">
-              📊
-            </span>
-            Latency Measurements
-          </h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {latencyEntries.map(([key, stats]) => {
-              const typeInfo = LATENCY_TYPES.find(t => t.key === key)
-              if (!typeInfo || stats.count === 0) return null
-              
-              return (
-                <LatencyChart
-                  key={key}
-                  title={typeInfo.label}
-                  stats={stats}
-                  history={history[key] ?? []}
-                  color={typeInfo.color}
-                  unit={typeInfo.unit}
-                />
-              )
-            })}
+
+      {/* KPI strip */}
+      {kpis && (
+        <div className="border-b border-gray-800 bg-gray-900/40 px-6 py-3">
+          <div className="w-full grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="stat-tile">
+              <div className="stat-label">Scheduling Mean</div>
+              <div className="stat-value text-teal-400">{formatNs(kpis.schedMean)}</div>
+            </div>
+            <div className="stat-tile">
+              <div className="stat-label">Worst P99</div>
+              <div className="stat-value text-yellow-400">{formatNs(kpis.worstP99)}</div>
+            </div>
+            <div className="stat-tile">
+              <div className="stat-label">MsgPass P50 (0 B)</div>
+              <div className="stat-value text-blue-400">{formatNs(kpis.msgP50)}</div>
+            </div>
+            <div className="stat-tile">
+              <div className="stat-label">APS Partitions</div>
+              <div className="stat-value text-purple-400">{kpis.partitions}</div>
+            </div>
+            <div className="stat-tile">
+              <div className="stat-label">Samples</div>
+              <div className="stat-value text-gray-200">{kpis.samples.toLocaleString()}</div>
+            </div>
           </div>
-        </section>
-        
-        {/* APS Partitions & Message Passing */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* APS Partition View */}
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="w-full p-4 grid grid-cols-12 gap-4">
+        {/* Left column: latency charts + control panels */}
+        <div className="col-span-12 xl:col-span-8 flex flex-col gap-4">
           <section>
-            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-              <span className="w-8 h-8 bg-purple-500/20 rounded flex items-center justify-center">
-                ⚡
-              </span>
+            <h2 className="section-title">
+              <span className="icon-badge bg-teal-500/15 text-teal-400">📊</span>
+              Latency Measurements
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {latencyEntries.map(([key, stats]) => {
+                const typeInfo = LATENCY_TYPES.find(t => t.key === key)
+                if (!typeInfo || stats.count === 0) return null
+
+                return (
+                  <LatencyChart
+                    key={key}
+                    title={typeInfo.label}
+                    stats={stats}
+                    history={history[key] ?? []}
+                    color={typeInfo.color}
+                    unit={typeInfo.unit}
+                  />
+                )
+              })}
+            </div>
+          </section>
+
+          {/* Control Panels */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <ConfigPanel
+              config={data}
+              onUpdate={updateConfig}
+              selectedTypes={selectedTypes}
+              onTypesChange={setSelectedTypes}
+            />
+            <ExportPanel data={data} />
+          </div>
+        </div>
+
+        {/* Right column: APS + Message Passing */}
+        <div className="col-span-12 xl:col-span-4 flex flex-col gap-4">
+          <section>
+            <h2 className="section-title">
+              <span className="icon-badge bg-purple-500/15 text-purple-400">⚡</span>
               Adaptive Partitioning (APS)
             </h2>
             <APSPartitionView partitions={data.aps.partitions} />
           </section>
-          
-          {/* Message Passing Benchmark */}
+
           <section>
-            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-              <span className="w-8 h-8 bg-orange-500/20 rounded flex items-center justify-center">
-                📨
-              </span>
+            <h2 className="section-title">
+              <span className="icon-badge bg-orange-500/15 text-orange-400">📨</span>
               Message Passing Benchmark
             </h2>
             <MsgPassBenchTable results={data.msgpass.results} />
           </section>
         </div>
-        
-        {/* Control Panels */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <ConfigPanel 
-            config={data} 
-            onUpdate={updateConfig}
-            selectedTypes={selectedTypes}
-            onTypesChange={setSelectedTypes}
-          />
-          <ExportPanel data={data} />
-        </div>
       </main>
-      
+
       {/* Footer */}
-      <footer className="bg-gray-900 border-t border-gray-800 px-6 py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between text-sm text-gray-400">
+      <footer className="border-t border-gray-800 bg-gray-900/60 px-6 py-3">
+        <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
           <span>QNX Real-Time Latency Lab v1.0</span>
           <span>WebSocket: {connected ? '🟢 Connected' : '🔴 Disconnected'}</span>
-          <span>CPU: {data.cpu_count} cores • {data.cycles_per_sec.toLocaleString()} Hz</span>
+          <span>CPU: {data.cpu_count} cores · {data.cycles_per_sec.toLocaleString()} Hz</span>
           {data.simulated && (
-            <span className="text-yellow-400">⚠ SIMULATED MODE - QEMU/QNX NOT REQUIRED</span>
+            <span className="text-yellow-400">⚠ SIMULATED MODE — QEMU/QNX NOT REQUIRED</span>
           )}
         </div>
       </footer>

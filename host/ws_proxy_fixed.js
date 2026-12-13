@@ -26,7 +26,9 @@ import { readFileSync } from 'node:fs'
 program
   .option('-p, --port <number>', 'WebSocket server port', '9000')
   .option('-i, --interval <ms>', 'Broadcast interval in ms', '100')
-  .option('-s, --source <mode>', 'data source: simulated | qnx', 'simulated')
+  .option('-s, --source <mode>', 'data source: simulated | qnx | replay', 'simulated')
+  .option('--file <path>', 'captured dataset for replay mode', 'demo-video/data/real_frames.json')
+  .option('--replay-ms <ms>', 'replay cadence: one captured frame per N ms', '1000')
   .option('--ssh-host <host>', 'ssh target for qnx mode', 'root@127.0.0.1')
   .option('--ssh-port <port>', 'ssh port for qnx mode', '2222')
   .option('--ssh-key <path>', 'ssh private key for qnx mode', '~/.ssh/id_ed25519')
@@ -36,11 +38,23 @@ program
 const options = program.opts()
 const WS_PORT = parseInt(options.port, 10)
 const POLL_INTERVAL = parseInt(options.interval, 10)
-const SOURCE = options.source === 'qnx' ? 'qnx' : 'simulated'
-const SIMULATED = SOURCE !== 'qnx'
+const REPLAY_MS = parseInt(options.replayMs, 10)
+const SOURCE = options.source === 'qnx'
+  ? 'qnx'
+  : options.source === 'replay'
+    ? 'replay'
+    : 'simulated'
+// Only the synthetic generator is "simulated". Both `qnx` (live target) and
+// `replay` (a recorded capture from the live target) carry real measurements.
+const SIMULATED = SOURCE === 'simulated'
+const SOURCE_LABEL = SOURCE === 'qnx'
+  ? '  (REAL QNX TARGET DATA)'
+  : SOURCE === 'replay'
+    ? '  (REPLAYED REAL QNX CAPTURE — source "qnx-real")'
+    : '  (SIMULATED DATA)'
 
 console.log('=== QNX Latency Lab WebSocket Proxy ===')
-console.log(`Source:             ${SOURCE}${SIMULATED ? '  (SIMULATED DATA)' : '  (REAL QNX TARGET DATA)'}`)
+console.log(`Source:             ${SOURCE}${SOURCE_LABEL}`)
 console.log(`WebSocket server:   ws://0.0.0.0:${WS_PORT}`)
 console.log(`Broadcast interval: ${POLL_INTERVAL}ms`)
 console.log('')
@@ -209,6 +223,59 @@ function startQnxStream() {
   })
 }
 
+/* ====================================================================== */
+/* Source 3: replay a captured real dataset                                 */
+/*                                                                          */
+/* Loads frames recorded from the live QNX target (real_frames.json) and    */
+/* plays them back at the target's real round cadence (~1 frame/second).    */
+/* This is a recorded real capture, not generated data — so it is NOT       */
+/* labelled "simulated", and each frame keeps source:"qnx-real".            */
+/* ====================================================================== */
+let replayFrames = []
+let replayIdx = -1
+let lastReplayFrame = null
+let replayStart = Date.now()
+let replayDatasetSource = 'qnx-real'
+
+function loadReplayDataset(path) {
+  const raw = JSON.parse(readFileSync(expandKey(path), 'utf8'))
+  if (!Array.isArray(raw.frames) || raw.frames.length === 0) {
+    throw new Error(`replay dataset ${path} has no frames[]`)
+  }
+  replayDatasetSource = raw.source || 'qnx-real'
+  // The capture is stored interleaved; replay in true chronological order
+  // (by round time `t`) so the dashboard plots a real timeline, not noise.
+  const ordered = [...raw.frames].sort((a, b) => (a.t ?? 0) - (b.t ?? 0))
+  // The resource manager emits timestamp_ns / elapsed_ns as JSON *numbers*
+  // (PRIu64, unquoted) — the dashboard's formatNs() calls ns.toFixed(), so
+  // these must be Numbers, not strings.  Use a plausible monotonic base.
+  const uptimeBaseNs = 3600 * 1_000_000_000   // guest ~1h uptime
+  replayFrames = ordered.map((f, i) => ({
+    ...f,
+    // Fields the dashboard renders that the on-disk capture does not store.
+    timestamp_ns: uptimeBaseNs + i * 1_000_000_000,
+    elapsed_ns: Math.round((f.t ?? i) * 1_000_000_000),
+    measurement_active: true,
+    source: replayDatasetSource,
+    simulated: false,
+  }))
+  replayStart = Date.now()
+  replayIdx = -1
+  console.log(`Replay dataset:     ${expandKey(path)}`)
+  console.log(`Replay frames:      ${replayFrames.length}  (source="${replayDatasetSource}")`)
+  console.log(`Replay cadence:     ${REPLAY_MS}ms per frame`)
+}
+
+// Advance by wall clock so the dashboard receives exactly one frame per
+// REPLAY_MS, cycling through the captured rounds.
+function replayNext() {
+  if (replayFrames.length === 0) return null
+  const idx = Math.floor((Date.now() - replayStart) / REPLAY_MS) % replayFrames.length
+  if (idx === replayIdx) return null
+  replayIdx = idx
+  return replayFrames[idx]
+}
+
 const generator = new MockLatencyGenerator()
 
 /* ====================================================================== */
@@ -223,6 +290,7 @@ wss.on('listening', () => {
   console.log(`✅ WebSocket server listening on ws://0.0.0.0:${WS_PORT}`)
   console.log(`📡 Broadcasting ${SOURCE} data every ${POLL_INTERVAL}ms`)
   if (SOURCE === 'qnx') startQnxStream()
+  if (SOURCE === 'replay') loadReplayDataset(options.file)
   console.log('')
 })
 
@@ -239,6 +307,9 @@ wss.on('connection', (ws, req) => {
   // disturbing the "only send new rounds" rule for everyone else.
   if (SOURCE === 'qnx' && latestQnxFrame) {
     ws.send(JSON.stringify(latestQnxFrame))
+  }
+  if (SOURCE === 'replay' && lastReplayFrame) {
+    ws.send(JSON.stringify(lastReplayFrame))
   }
   ws.on('message', (data) => {
     try { handleClientMessage(ws, JSON.parse(data.toString())) }
@@ -299,6 +370,10 @@ function broadcastStats() {
     if (key === lastSentKey) return
     lastSentKey = key
     frame = latestQnxFrame
+  } else if (SOURCE === 'replay') {
+    frame = replayNext()                   // one captured real round per REPLAY_MS
+    if (!frame) return
+    lastReplayFrame = frame
   } else {
     frame = generator.generate()           // simulated path changes every tick
   }
@@ -309,6 +384,8 @@ function broadcastStats() {
   })
   if (sent > 0 && SOURCE === 'qnx') {
     console.log(`📊 Broadcast REAL frame #${qnxRounds} to ${sent} client(s)`)
+  } else if (sent > 0 && SOURCE === 'replay') {
+    console.log(`📊 Broadcast replay frame ${replayIdx + 1}/${replayFrames.length} to ${sent} client(s)`)
   }
 }
 

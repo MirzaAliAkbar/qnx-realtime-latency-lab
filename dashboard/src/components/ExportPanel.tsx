@@ -13,16 +13,14 @@ function formatNs(ns: number): string {
 export function ExportPanel({ data }: ExportPanelProps) {
   const [exportFormat, setExportFormat] = useState<'json' | 'csv' | 'markdown'>('json')
   const [copied, setCopied] = useState(false)
-  
-  const generateJSON = () => {
-    return JSON.stringify(data, null, 2)
-  }
-  
+  const [open, setOpen] = useState(false)
+
+  const generateJSON = () => JSON.stringify(data, null, 2)
+
   const generateCSV = () => {
     const rows = [
       ['Metric', 'Count', 'Min (ns)', 'Max (ns)', 'Mean (ns)', 'StdDev (ns)', 'P50 (ns)', 'P99 (ns)', 'P999 (ns)'],
     ]
-    
     if (data.latency) {
       Object.entries(data.latency).forEach(([key, stats]: [string, any]) => {
         if (stats.count > 0) {
@@ -40,21 +38,18 @@ export function ExportPanel({ data }: ExportPanelProps) {
         }
       })
     }
-    
     return rows.map(r => r.join(',')).join('\n')
   }
-  
+
   const generateMarkdown = () => {
     let md = `# QNX Latency Lab - Measurement Report\n\n`
     md += `**Generated**: ${new Date().toISOString()}\n`
     md += `**Elapsed**: ${formatNs(data.elapsed_ns || 0)}\n`
     md += `**CPU Cores**: ${data.cpu_count || 0}\n`
     md += `**Clock Frequency**: ${data.cycles_per_sec?.toLocaleString() || 0} Hz\n\n`
-    
     md += `## Latency Measurements\n\n`
     md += `| Metric | Count | Min | Max | Mean | StdDev | P50 | P99 | P999 |\n`
     md += `|--------|-------|-----|-----|------|--------|-----|-----|------|\n`
-    
     if (data.latency) {
       Object.entries(data.latency).forEach(([key, stats]: [string, any]) => {
         if (stats.count > 0) {
@@ -62,30 +57,25 @@ export function ExportPanel({ data }: ExportPanelProps) {
         }
       })
     }
-    
     md += `\n## APS Partitions\n\n`
     md += `| Partition | Budget % | Used % | Bankruptcies | Critical |\n`
     md += `|-----------|----------|--------|--------------|----------|\n`
-    
     if (data.aps?.partitions) {
       data.aps.partitions.forEach((p: any) => {
         md += `| ${p.name} | ${p.budget_percent} | ${p.used_percent.toFixed(1)} | ${p.bankruptcy_count} | ${p.critical ? 'Yes' : 'No'} |\n`
       })
     }
-    
     md += `\n## Message Passing Benchmark\n\n`
     md += `| Payload | MsgSend/Reply P50 | MsgSend/Reply P99 | Pulse P50 | Cross-Partition |\n`
     md += `|---------|-------------------|-------------------|-----------|-----------------|\n`
-    
     if (data.msgpass?.results) {
       data.msgpass.results.forEach((r: any) => {
         md += `| ${r.payload_size}B | ${formatNs(r.msg_send_recv_p50)} | ${formatNs(r.msg_send_recv_p99)} | ${formatNs(r.pulse_p50)} | ${r.cross_partition ? 'Yes' : 'No'} |\n`
       })
     }
-    
     return md
   }
-  
+
   const getExportData = () => {
     switch (exportFormat) {
       case 'json': return generateJSON()
@@ -93,7 +83,7 @@ export function ExportPanel({ data }: ExportPanelProps) {
       case 'markdown': return generateMarkdown()
     }
   }
-  
+
   const getMimeType = () => {
     switch (exportFormat) {
       case 'json': return 'application/json'
@@ -101,7 +91,7 @@ export function ExportPanel({ data }: ExportPanelProps) {
       case 'markdown': return 'text/markdown'
     }
   }
-  
+
   const getExtension = () => {
     switch (exportFormat) {
       case 'json': return 'json'
@@ -109,7 +99,7 @@ export function ExportPanel({ data }: ExportPanelProps) {
       case 'markdown': return 'md'
     }
   }
-  
+
   const copyToClipboard = async () => {
     try {
       await navigator.clipboard.writeText(getExportData() ?? '')
@@ -119,7 +109,7 @@ export function ExportPanel({ data }: ExportPanelProps) {
       console.error('Failed to copy:', e)
     }
   }
-  
+
   const downloadFile = () => {
     const exportData = getExportData()
     if (!exportData) return
@@ -131,54 +121,68 @@ export function ExportPanel({ data }: ExportPanelProps) {
     a.click()
     URL.revokeObjectURL(url)
   }
-  
+
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
-      <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
-        <span className="w-8 h-8 bg-green-500/20 rounded flex items-center justify-center">📤</span>
-        Export Results
-      </h3>
-      
-      <div className="mb-4">
-        <label className="block text-sm text-gray-400 mb-2">Format</label>
-        <div className="flex gap-2">
-          {(['json', 'csv', 'markdown'] as const).map(fmt => (
+    <div className="card p-4">
+      <button
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between text-left"
+      >
+        <span className="font-semibold text-sm text-gray-100 flex items-center gap-2">
+          <span className="icon-badge bg-green-500/15 text-green-400">📤</span>
+          Export Results
+        </span>
+        <span className="flex items-center gap-2 text-[11px] text-gray-500">
+          <span className="pill border-gray-700 bg-gray-800/60 text-gray-400">{exportFormat.toUpperCase()}</span>
+          <span className={`transition-transform ${open ? 'rotate-180' : ''}`}>▾</span>
+        </span>
+      </button>
+
+      {open && (
+        <div className="mt-4 space-y-3">
+          <div>
+            <label className="block text-[11px] uppercase tracking-wider text-gray-500 mb-2">Format</label>
+            <div className="flex gap-2">
+              {(['json', 'csv', 'markdown'] as const).map(fmt => (
+                <button
+                  key={fmt}
+                  onClick={() => setExportFormat(fmt)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors ${
+                    exportFormat === fmt
+                      ? 'bg-teal-500 text-gray-950 font-semibold'
+                      : 'bg-gray-800/60 border border-gray-700 text-gray-400 hover:bg-gray-700'
+                  }`}
+                >
+                  {fmt.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex gap-2">
             <button
-              key={fmt}
-              onClick={() => setExportFormat(fmt)}
-              className={`px-3 py-1.5 rounded text-sm font-mono transition-colors ${
-                exportFormat === fmt
-                  ? 'bg-teal-500 text-white'
-                  : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
-              }`}
+              onClick={copyToClipboard}
+              className="flex-1 px-3 py-2 bg-teal-600 hover:bg-teal-700 rounded-lg text-xs font-mono text-white transition-colors"
             >
-              {fmt.toUpperCase()}
+              {copied ? '✓ Copied!' : 'Copy to Clipboard'}
             </button>
-          ))}
+            <button
+              onClick={downloadFile}
+              className="flex-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-xs font-mono text-gray-200 hover:bg-gray-700 transition-colors"
+            >
+              Download File
+            </button>
+          </div>
+
+          {/* Preview */}
+          <div className="p-3 bg-gray-950 border border-gray-800 rounded-lg max-h-40 overflow-auto">
+            <pre className="text-[11px] text-gray-400 font-mono whitespace-pre-wrap">
+              {getExportData()?.slice(0, 2000)}{(getExportData()?.length ?? 0) > 2000 ? '…' : ''}
+            </pre>
+          </div>
         </div>
-      </div>
-      
-      <div className="flex gap-2">
-        <button
-          onClick={copyToClipboard}
-          className="flex-1 px-4 py-2 bg-teal-600 hover:bg-teal-700 rounded text-sm font-mono transition-colors"
-        >
-          {copied ? '✓ Copied!' : 'Copy to Clipboard'}
-        </button>
-        <button
-          onClick={downloadFile}
-          className="flex-1 px-4 py-2 bg-gray-800 border border-gray-700 rounded text-sm font-mono hover:bg-gray-700 transition-colors"
-        >
-          Download File
-        </button>
-      </div>
-      
-      {/* Preview */}
-      <div className="mt-4 p-3 bg-gray-950 border border-gray-800 rounded max-h-64 overflow-auto">
-        <pre className="text-xs text-gray-300 font-mono whitespace-pre-wrap">
-          {getExportData()?.slice(0, 2000)}{(getExportData()?.length ?? 0) > 2000 ? '...' : ''}
-        </pre>
-      </div>
+      )}
     </div>
   )
 }

@@ -1,5 +1,4 @@
-
-import { useMemo } from 'react'
+import { useMemo, memo } from 'react'
 import {
   LineChart,
   Line,
@@ -42,7 +41,7 @@ function formatValue(ns: number, unit: string): string {
   return `${(ns / 1000000).toFixed(2)} ms`
 }
 
-export function LatencyChart({ title, stats, history, color, unit }: LatencyChartProps) {
+function LatencyChartImpl({ title, stats, history, color, unit }: LatencyChartProps) {
   // Build the chart series from the real accumulated stream, not random data.
   const series = useMemo(
     () => history.map((value, i) => ({ time: i, value })),
@@ -52,40 +51,48 @@ export function LatencyChart({ title, stats, history, color, unit }: LatencyChar
   const latest = history.length ? history[history.length - 1] : 0
   const p99 = stats.p99_ns
 
+  const tiles = [
+    { label: 'Min', value: stats.min_ns, color: 'text-teal-400' },
+    { label: 'Mean', value: stats.mean_ns, color: 'text-gray-100' },
+    { label: 'P99', value: stats.p99_ns, color: 'text-yellow-400' },
+    { label: 'Max', value: stats.max_ns, color: 'text-red-400' },
+  ]
+
+  const percentiles = [
+    { label: 'P50', value: stats.p50_ns, color: 'text-green-400' },
+    { label: 'P90', value: stats.p90_ns, color: 'text-blue-400' },
+    { label: 'P99', value: stats.p99_ns, color: 'text-yellow-400' },
+    { label: 'P99.9', value: stats.p999_ns, color: 'text-orange-400' },
+    { label: 'P99.99', value: stats.p9999_ns, color: 'text-red-400' },
+  ]
+
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 h-80 flex flex-col">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="font-bold text-lg text-gray-100">{title}</h3>
-        <span className="text-xs text-gray-400">
+    <div className="card p-4 h-64 flex flex-col">
+      <div className="flex items-center justify-between mb-2.5">
+        <h3 className="font-semibold text-sm text-gray-100 flex items-center gap-2">
+          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: color }} />
+          {title}
+        </h3>
+        <span className="text-[11px] text-gray-500">
           {stats.count.toLocaleString()} samples
         </span>
       </div>
 
       {/* Summary Stats */}
-      <div className="grid grid-cols-4 gap-2 mb-3 text-xs">
-        <div className="bg-gray-800 rounded p-2">
-          <div className="text-gray-400">Min</div>
-          <div className="font-mono text-teal-400">{formatValue(stats.min_ns, unit)}</div>
-        </div>
-        <div className="bg-gray-800 rounded p-2">
-          <div className="text-gray-400">Mean</div>
-          <div className="font-mono text-white">{formatValue(stats.mean_ns, unit)}</div>
-        </div>
-        <div className="bg-gray-800 rounded p-2">
-          <div className="text-gray-400">P99</div>
-          <div className="font-mono text-yellow-400">{formatValue(stats.p99_ns, unit)}</div>
-        </div>
-        <div className="bg-gray-800 rounded p-2">
-          <div className="text-gray-400">Max</div>
-          <div className="font-mono text-red-400">{formatValue(stats.max_ns, unit)}</div>
-        </div>
+      <div className="grid grid-cols-4 gap-2 mb-2.5">
+        {tiles.map(t => (
+          <div key={t.label} className="stat-tile !px-2 !py-1">
+            <div className="stat-label">{t.label}</div>
+            <div className={`font-mono text-xs ${t.color}`}>{formatValue(t.value, unit)}</div>
+          </div>
+        ))}
       </div>
 
       {/* Live chart */}
       <div className="flex-1 min-h-0">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={series} margin={{ top: 5, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
             <XAxis
               dataKey="time"
               stroke="#6b7280"
@@ -105,10 +112,11 @@ export function LatencyChart({ title, stats, history, color, unit }: LatencyChar
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#1f2937',
-                border: '1px solid #374151',
-                borderRadius: '8px',
+                backgroundColor: '#0f172a',
+                border: '1px solid #334155',
+                borderRadius: '10px',
                 color: 'white',
+                fontSize: '12px',
               }}
               formatter={(value: number) => [formatValue(value, unit), 'Mean latency']}
               labelFormatter={() => ''}
@@ -134,18 +142,12 @@ export function LatencyChart({ title, stats, history, color, unit }: LatencyChar
       </div>
 
       {/* Live value + percentile badges */}
-      <div className="flex flex-wrap items-center gap-1 mt-3">
-        <span className="px-2 py-1 bg-gray-800 rounded text-xs text-white font-mono">
+      <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+        <span className="pill border-teal-500/30 bg-teal-500/10 text-teal-300">
           live: {formatValue(latest, unit)}
         </span>
-        {[
-          { label: 'P50', value: stats.p50_ns, color: 'text-green-400' },
-          { label: 'P90', value: stats.p90_ns, color: 'text-blue-400' },
-          { label: 'P99', value: stats.p99_ns, color: 'text-yellow-400' },
-          { label: 'P99.9', value: stats.p999_ns, color: 'text-orange-400' },
-          { label: 'P99.99', value: stats.p9999_ns, color: 'text-red-400' },
-        ].map(p => (
-          <span key={p.label} className={`px-2 py-1 bg-gray-800 rounded text-xs ${p.color}`}>
+        {percentiles.map(p => (
+          <span key={p.label} className={`pill border-gray-800 bg-gray-800/60 ${p.color}`}>
             {p.label}: {formatValue(p.value, unit)}
           </span>
         ))}
@@ -153,3 +155,6 @@ export function LatencyChart({ title, stats, history, color, unit }: LatencyChar
     </div>
   )
 }
+
+// Charts re-render only when their own slice of data changes.
+export const LatencyChart = memo(LatencyChartImpl)

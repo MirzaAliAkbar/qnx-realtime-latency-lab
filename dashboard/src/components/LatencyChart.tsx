@@ -51,6 +51,17 @@ function LatencyChartImpl({ title, stats, history, color, unit }: LatencyChartPr
   const latest = history.length ? history[history.length - 1] : 0
   const p99 = stats.p99_ns
 
+  // Give the Y axis real range. With near-constant data Recharts' auto domain
+  // collapsed to a zero-height span and printed the same tick label twice,
+  // so the labels drew on top of each other.
+  const yDomain = useMemo<[number, number] | ['auto', 'auto']>(() => {
+    if (history.length === 0) return ['auto', 'auto']
+    const lo = Math.min(...history)
+    const hi = Math.max(...history)
+    const pad = (hi - lo) * 0.15 || Math.abs(hi) * 0.05 || 1
+    return [lo - pad, hi + pad]
+  }, [history])
+
   const tiles = [
     { label: 'Min', value: stats.min_ns, color: 'text-teal-400' },
     { label: 'Mean', value: stats.mean_ns, color: 'text-gray-100' },
@@ -68,28 +79,28 @@ function LatencyChartImpl({ title, stats, history, color, unit }: LatencyChartPr
 
   return (
     <div className="latency-card">
-      <div className="flex items-center justify-between mb-2.5">
-        <h3 className="font-semibold text-sm text-gray-100 flex items-center gap-2">
+      <div className="flex items-center justify-between" style={{marginBottom: 'clamp(6px, 0.5vw + 4px, 10px)'}}>
+        <h3 style={{fontSize: 'clamp(12px, 0.7vw + 10px, 15px)', fontWeight: '600', color: '#f3f4f6'}} className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: color }} />
           {title}
         </h3>
-        <span className="text-[11px] text-gray-500">
+        <span style={{fontSize: 'clamp(9px, 0.5vw + 8px, 11px)', color: '#9ca3af'}}>
           {stats.count.toLocaleString()} samples
         </span>
       </div>
 
       {/* Summary Stats */}
-      <div className="grid grid-cols-4 gap-2 mb-2.5">
+      <div className="grid grid-cols-4 gap-1.5" style={{marginBottom: 'clamp(6px, 0.5vw + 4px, 10px)'}}>
         {tiles.map(t => (
-          <div key={t.label} className="stat-tile !px-2 !py-1">
+          <div key={t.label} className="stat-tile p-fluid-sm">
             <div className="stat-label">{t.label}</div>
-            <div className={`font-mono text-xs ${t.color}`}>{formatValue(t.value, unit)}</div>
+            <div className={`font-mono ${t.color}`} style={{fontSize: 'clamp(10px, 0.6vw + 9px, 12px)'}}>{formatValue(t.value, unit)}</div>
           </div>
         ))}
       </div>
 
       {/* Live chart */}
-      <div className="flex-1 min-h-0">
+      <div className="chart-box">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={series} margin={{ top: 5, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
@@ -108,7 +119,8 @@ function LatencyChartImpl({ title, stats, history, color, unit }: LatencyChartPr
               tickFormatter={(val) => formatValue(val, unit)}
               axisLine={false}
               tickLine={false}
-              domain={['auto', 'auto']}
+              domain={yDomain}
+              tickCount={3}
             />
             <Tooltip
               contentStyle={{
@@ -142,12 +154,12 @@ function LatencyChartImpl({ title, stats, history, color, unit }: LatencyChartPr
       </div>
 
       {/* Live value + percentile badges */}
-      <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-        <span className="pill border-teal-500/30 bg-teal-500/10 text-teal-300">
+      <div className="percentile-badges">
+        <span className="pct-badge pct-live border-teal-500/30 bg-teal-500/10 text-teal-300">
           live: {formatValue(latest, unit)}
         </span>
         {percentiles.map(p => (
-          <span key={p.label} className={`pill border-gray-800 bg-gray-800/60 ${p.color}`}>
+          <span key={p.label} className={`pct-badge pct-pct border-gray-800 bg-gray-800/60 ${p.color}`}>
             {p.label}: {formatValue(p.value, unit)}
           </span>
         ))}

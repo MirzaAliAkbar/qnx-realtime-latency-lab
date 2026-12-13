@@ -6,6 +6,8 @@
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* Fluid base font size: scales from 13px (320px) to 16px (1920px) */
+    font-size: clamp(13px, 0.85vw + 11px, 16px);
   }
 
   body {
@@ -32,36 +34,258 @@
   }
 
   .stat-label {
-    @apply text-[11px] uppercase tracking-wider text-gray-500;
+    /* Fluid: 10px–12px */
+    @apply uppercase tracking-wider text-gray-500;
+    font-size: clamp(10px, 0.6vw + 9px, 12px);
   }
 
   .stat-value {
-    @apply font-mono text-sm text-gray-100 leading-tight;
+    /* Fluid mono: 12px–15px */
+    @apply font-mono text-gray-100 leading-tight;
+    font-size: clamp(12px, 0.7vw + 10px, 15px);
   }
 
   .pill {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border;
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium border;
+    font-size: clamp(13px, 0.5vw + 9.5px, 13px);
   }
 
-  /* Latency chart card. Height is fixed at the reference 1920x1080 frame and
-     shrinks only on shorter viewports so the dashboard stays on one screen. */
+  /* Latency chart card — sizes to its own content so nothing can ever spill out. */
   .latency-card {
-    @apply card p-4 flex flex-col;
-    height: 16rem;
+    @apply card flex flex-col;
+    height: auto;
+    padding: clamp(10px, 0.8vw + 6px, 16px);
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  /* Chart box — a real, resolvable height so Recharts always renders. */
+  .chart-box {
+    flex: 0 0 auto;
+    width: 100%;
+    height: clamp(64px, 7.5vh, 96px);
+    min-height: 64px;
   }
 }
 
-/* Height-responsive: shorter screens (laptops, 16:9 900/768) keep every panel
-   visible without clipping. 1920x1080 is unaffected. */
-@media (max-height: 1024px) {
-  .latency-card { height: 10.5rem; }
-  .section-title { margin-bottom: 0.5rem; }
+/* KPI strip — fluid */
+.stat-tile {
+  @apply flex flex-col items-center gap-1;
+  padding: clamp(8px, 0.6vw + 7px, 14px);
 }
+
+.stat-label {
+  @apply font-mono text-gray-400 uppercase tracking-wider;
+  font-size: clamp(9px, 0.45vw + 8px, 11px);
+}
+
+.stat-value {
+  @apply font-mono text-gray-100 leading-tight;
+  font-size: clamp(11px, 0.6vw + 9px, 14px);
+}
+
+/* Fluid spacing scale */
+@layer utilities {
+  .gap-fluid {
+    gap: clamp(12px, 1vw + 10px, 20px);
+  }
+  .p-fluid {
+    padding: clamp(12px, 1vw + 10px, 20px);
+  }
+  .p-fluid-sm {
+    padding: clamp(8px, 0.7vw + 7px, 14px);
+  }
+  /* These were referenced by components but never defined, so all their
+     vertical spacing silently collapsed to 0. */
+  .mb-fluid { margin-bottom: clamp(8px, 0.6vw + 6px, 14px); }
+  .mt-fluid { margin-top: clamp(8px, 0.6vw + 6px, 14px); }
+  .pt-fluid { padding-top: clamp(8px, 0.6vw + 6px, 14px); }
+  .pb-fluid { padding-bottom: clamp(6px, 0.5vw + 4px, 10px); }
+  .py-fluid { padding-top: clamp(4px, 0.35vw + 3px, 8px); padding-bottom: clamp(4px, 0.35vw + 3px, 8px); }
+  .space-y-fluid > * + * { margin-top: clamp(8px, 0.6vw + 6px, 12px); }
+}
+
+/* Height-responsive: shorter screens keep every panel visible without clipping.
+   NOTE: .latency-card height is intentionally NOT set — it hugs its content. */
+@media (max-height: 1150px) {
+  /* Left column is the tall one at 1080p: tighten card internals and the
+     section rhythm so both columns fit the viewport without scrolling. */
+  .chart-box { height: clamp(52px, 6.2vh, 80px); min-height: 52px; }
+  .latency-card { padding: 10px 12px; }
+  main { padding: 10px 14px !important; gap: 10px !important; }
+  .section-title { margin-bottom: 6px; }
+  .aps-panel .stat-tile, .msg-panel .stat-tile { padding: 6px 8px; }
+  .msg-panel table { font-size: 11px !important; }
+  .msg-panel .py-fluid { padding-top: 3px; padding-bottom: 3px; }
+}
+
+@media (max-height: 900px) {
+  .stat-tile { padding: clamp(6px, 0.5vw + 5px, 11px); }
+  .section-title { margin-bottom: clamp(0.4rem, 0.6vw, 0.8rem); font-size: clamp(13px, 0.9vw + 11px, 16px); }
+  .gap-fluid { gap: clamp(8px, 0.7vw + 6px, 12px); }
+  .p-fluid { padding: clamp(10px, 0.8vw + 8px, 16px); }
+  .chart-box { height: clamp(58px, 7vh, 88px); }
+}
+
+@media (max-height: 800px) {
+  .stat-tile { padding: 3px 6px; gap: 0; border-radius: 8px; }
+  .latency-card { padding: 8px 10px; }
+  .stat-label { font-size: 9px; letter-spacing: 0.02em; }
+  .stat-value { font-size: 11px; }
+  .section-title { margin-bottom: clamp(0.3rem, 0.5vw, 0.6rem); font-size: clamp(12px, 0.8vw + 10px, 15px); }
+  .gap-fluid { gap: clamp(6px, 0.6vw + 4px, 10px); }
+  .p-fluid { padding: clamp(8px, 0.7vw + 6px, 14px); }
+  .p-fluid-sm { padding: clamp(6px, 0.5vw + 4px, 10px); }
+  .aps-bar { height: 10px; }
+  .chart-box { height: 46px; min-height: 46px; }
+}
+
+@media (max-height: 700px) {
+  .stat-tile { padding: clamp(4px, 0.3vw + 3px, 8px); }
+  .section-title { margin-bottom: 0.25rem; font-size: clamp(11px, 0.7vw + 9px, 14px); }
+  .gap-fluid { gap: clamp(4px, 0.5vw + 3px, 8px); }
+  .mb-fluid { margin-bottom: 6px; }
+  .mt-fluid { margin-top: 6px; }
+  .pt-fluid { padding-top: 6px; }
+  .pb-fluid { padding-bottom: 4px; }
+  .py-fluid { padding-top: 3px; padding-bottom: 3px; }
+  .space-y-fluid > * + * { margin-top: 6px; }
+  .p-fluid { padding: clamp(6px, 0.5vw + 4px, 10px); }
+  .p-fluid-sm { padding: clamp(4px, 0.4vw + 3px, 8px); }
+  .aps-bar { height: 8px; }
+  .chart-box { height: 40px; min-height: 40px; }
+}
+
+/* Ultra-short screens (mobile landscape, small laptop) */
+@media (max-height: 700px) {
+  .latency-card { padding: 6px 8px; }
+  .stat-tile { padding: 2px 4px; border-radius: 6px; }
+  .stat-label { font-size: 8px; }
+  .stat-value { font-size: 10px; }
+  .icon-badge { width: 20px; height: 20px; font-size: 10px; }
+}
+
+@media (max-height: 600px) {
+  .stat-tile { padding: 3px 6px; gap: 1px; }
+  .section-title { margin-bottom: 0.2rem; font-size: clamp(10px, 0.6vw + 8px, 13px); }
+  .icon-badge { width: 20px; height: 20px; font-size: 10px; }
+  .gap-fluid { gap: 4px; }
+  .p-fluid { padding: 6px; }
+  .p-fluid-sm { padding: 4px; }
+  .aps-bar { height: 6px; }
+  .chart-box { height: 34px; min-height: 34px; }
+}
+
+/* Very short screens (1280x720 class): compress chrome so the whole
+   dashboard fits without an inner scrollbar. Content stays identical. */
+@media (max-height: 780px) {
+  /* Reclaim the main grid's vertical gaps without touching the markup. */
+  main { padding: 7px 10px !important; gap: 7px !important; }
+  header { padding-top: 5px !important; padding-bottom: 5px !important; }
+  footer { padding-top: 3px !important; padding-bottom: 3px !important; }
+  .latency-card { padding: 5px 8px; }
+  .chart-box { height: 42px; min-height: 42px; }
+  .stat-tile { padding: 1px 4px; border-radius: 6px; }
+  .stat-label { font-size: 8px; letter-spacing: 0; }
+  .stat-value { font-size: 10px; }
+  .pct-badge { font-size: 8.5px; padding: 1px 5px; }
+  .percentile-badges { gap: 2px; padding-top: 3px; }
+  .section-title { margin-bottom: 2px; font-size: 12px; }
+  .icon-badge { width: 18px; height: 18px; font-size: 9px; }
+  .p-fluid { padding: 6px; }
+  .p-fluid-sm { padding: 3px 4px; }
+  .gap-fluid { gap: 4px; }
+  .mb-fluid { margin-bottom: 5px; }
+  .mt-fluid { margin-top: 5px; }
+  .pt-fluid { padding-top: 5px; }
+  .pb-fluid { padding-bottom: 3px; }
+  .py-fluid { padding-top: 2px; padding-bottom: 2px; }
+  .space-y-fluid > * + * { margin-top: 5px; }
+  .aps-bar { height: 6px; }
+  /* Right column is the tallest stack at 720p: tighten its internals so the
+     whole dashboard fits one screen without hiding anything. */
+  /* Column rhythm: the Tailwind md:gap-4 (16px) rules still applied here and
+     were the last 19px of overflow. */
+  main > div { gap: 6px !important; }
+  main section > div.grid { gap: 6px !important; }
+  .aps-panel .card, .msg-panel .card { padding: 5px 7px; }
+  .aps-panel .stat-tile, .msg-panel .stat-tile { padding: 1px 5px; }
+  .aps-panel .stat-label, .msg-panel .stat-label { font-size: 8px; }
+  .aps-panel .stat-value { font-size: 14px; }
+  .msg-panel table { font-size: 10px !important; }
+  .msg-panel th, .msg-panel td { padding-top: 1px !important; padding-bottom: 1px !important; }
+  .msg-panel .pill { padding: 0 5px; font-size: 8px !important; }
+}
+
+/* APS + Message Passing panels flow to their natural height so the next
+   section can never be drawn on top of them. */
+.aps-panel, .msg-panel { max-height: none; }
+section.aps-panel > div, section.msg-panel > div { overflow: visible; }
+
+/* Percentile badges — flow row that wraps. Never forces a column narrow
+   enough to squeeze two nowrap badges into the same box. */
+.percentile-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+  position: relative;
+  z-index: 1;
+}
+
+.pct-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  font-size: 13px;
+  line-height: 1;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  font-weight: 500;
+  border-width: 1px;
+  border-style: solid;
+  gap: 6px;
+}
+
+@media (max-width: 1500px) {
+  .pct-badge { font-size: 12px; padding: 5px 10px; gap: 4px; }
+}
+
+@media (max-width: 1280px), (max-height: 860px) {
+  .pct-badge { font-size: 10.5px; padding: 3px 8px; gap: 3px; line-height: 1.1; }
+  .percentile-badges { gap: 4px; padding-top: 6px; }
+}
+
+@media (max-height: 780px) {
+  .pct-badge { font-size: 9.5px; padding: 2px 6px; gap: 3px; line-height: 1.1; }
+  .percentile-badges { gap: 3px; padding-top: 5px; }
+}
+
+@media (max-height: 700px) {
+  .pct-badge { font-size: 9px; padding: 2px 5px; gap: 2px; line-height: 1.05; }
+  .percentile-badges { gap: 2px; padding-top: 4px; }
+}
+
+@media (max-width: 600px) {
+  .pct-badge { font-size: 9px; padding: 2px 6px; }
+  .percentile-badges { gap: 3px; padding-top: 5px; }
+}
+
+/* Width-responsive: narrow viewports */
+@media (max-width: 1400px) {
+  .stat-tile { @apply px-2 py-1.5; }
+  .section-title { @apply text-base; }
+}
+
 
 /* Custom scrollbar */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {

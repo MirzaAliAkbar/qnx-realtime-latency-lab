@@ -20,7 +20,7 @@ function partitionAccent(p: APSPartition): string {
 export function APSPartitionView({ partitions }: APSPartitionViewProps) {
   if (!partitions || partitions.length === 0) {
     return (
-      <div className="card p-6 text-center text-gray-500 text-sm">
+      <div className="card p-fluid text-center text-gray-500" style={{fontSize: 'clamp(11px, 0.5vw + 9.5px, 13px)'}}>
         No APS partition data available. Enable APS in QNX procnto.
       </div>
     )
@@ -30,43 +30,43 @@ export function APSPartitionView({ partitions }: APSPartitionViewProps) {
   const totalUsed = partitions.reduce((sum, p) => sum + p.used_percent, 0)
 
   return (
-    <div className="card p-4 h-full">
+    <div className="card p-fluid h-full">
       {/* Summary */}
-      <div className="grid grid-cols-3 gap-3 mb-4">
+      <div className="grid grid-cols-3 gap-fluid mb-fluid">
         <div className="stat-tile text-center">
           <div className="stat-label">Partitions</div>
-          <div className="text-2xl font-bold text-gray-100">{partitions.length}</div>
+          <div style={{fontSize: 'clamp(20px, 1.5vw + 15px, 28px)', fontWeight: '700', color: '#f3f4f6'}}>{partitions.length}</div>
         </div>
         <div className="stat-tile text-center">
           <div className="stat-label">Total Budget</div>
-          <div className="text-2xl font-bold text-teal-400">{totalBudget}%</div>
+          <div style={{fontSize: 'clamp(20px, 1.5vw + 15px, 28px)', fontWeight: '700', color: '#00D4AA'}}>{totalBudget}%</div>
         </div>
         <div className="stat-tile text-center">
           <div className="stat-label">Total Used</div>
-          <div className="text-2xl font-bold text-yellow-400">{totalUsed.toFixed(1)}%</div>
+          <div style={{fontSize: 'clamp(20px, 1.5vw + 15px, 28px)', fontWeight: '700', color: '#facc15'}}>{totalUsed.toFixed(1)}%</div>
         </div>
       </div>
 
       {/* Partition List */}
-      <div className="space-y-3">
+      <div className="space-y-fluid">
         {partitions.map((partition) => (
           <div
             key={partition.id}
-            className={`bg-gray-800/40 border border-gray-800 border-l-4 rounded-lg p-3 ${partitionAccent(partition)}`}
+            className={`bg-gray-800/40 border border-gray-800 border-l-4 rounded-lg p-fluid-sm ${partitionAccent(partition)}`}
           >
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <span className={`font-semibold ${partition.critical ? 'text-teal-400' : 'text-gray-100'}`}>
+            <div className="flex items-center justify-between mb-fluid">
+              <div className="flex flex-wrap items-center gap-fluid">
+                <span style={{fontSize: 'clamp(12px, 0.7vw + 10px, 15px)', fontWeight: '600', color: partition.critical ? '#00D4AA' : '#f3f4f6'}}>
                   {partition.name}
                 </span>
                 {partition.critical && (
                   <span className="pill border-teal-500/30 bg-teal-500/10 text-teal-400">CRITICAL</span>
                 )}
-                <span className="text-[11px] text-gray-500">ID {partition.id}</span>
+                <span style={{fontSize: 'clamp(9px, 0.5vw + 8px, 11px)', color: '#9ca3af' }}>ID {partition.id}</span>
               </div>
               <div className="text-right">
                 <div className="stat-label">Bankruptcies</div>
-                <div className={`font-mono text-sm ${partition.bankruptcy_count > 0 ? 'text-red-400' : 'text-green-400'}`}>
+                <div style={{fontSize: 'clamp(11px, 0.5vw + 9.5px, 13px)', fontFamily: 'monospace', color: partition.bankruptcy_count > 0 ? '#ef4444' : '#22c55e'}}>
                   {partition.bankruptcy_count}
                 </div>
               </div>
@@ -74,9 +74,9 @@ export function APSPartitionView({ partitions }: APSPartitionViewProps) {
 
             {/* Budget Bar */}
             <div>
-              <div className="flex justify-between text-[11px] mb-1">
+              <div className="flex justify-between mb-1" style={{fontSize: 'clamp(9px, 0.5vw + 8px, 11px)'}}>
                 <span className="text-gray-500">Budget: {partition.budget_percent}%</span>
-                <span className={partition.used_percent > partition.budget_percent ? 'text-red-400 font-bold' : 'text-gray-300'}>
+                <span style={{color: partition.used_percent > partition.budget_percent ? '#ef4444' : '#d1d5db', fontWeight: partition.used_percent > partition.budget_percent ? '700' : '400'}}>
                   Used: {partition.used_percent.toFixed(1)}%
                 </span>
               </div>
@@ -102,7 +102,7 @@ export function APSPartitionView({ partitions }: APSPartitionViewProps) {
 
             {/* Over-budget warning */}
             {partition.used_percent > partition.budget_percent && (
-              <div className="text-[11px] text-red-400 font-bold mt-1.5">
+              <div style={{fontSize: 'clamp(9px, 0.5vw + 8px, 11px)', color: '#ef4444', fontWeight: '700', marginTop: 'clamp(6px, 0.5vw + 4px, 10px)'}}>
                 ⚠ Over budget by {(partition.used_percent - partition.budget_percent).toFixed(1)}%
               </div>
             )}
@@ -111,7 +111,7 @@ export function APSPartitionView({ partitions }: APSPartitionViewProps) {
       </div>
 
       {/* Legend */}
-      <div className="mt-4 pt-3 border-t border-gray-800 flex flex-wrap gap-4 text-[11px] text-gray-500">
+      <div className="mt-fluid pt-fluid border-t border-gray-800 flex flex-wrap gap-fluid" style={{fontSize: 'clamp(9px, 0.5vw + 8px, 11px)', color: '#9ca3af'}}>
         <span className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 bg-teal-500 rounded-sm" /> Critical Partition
         </span>

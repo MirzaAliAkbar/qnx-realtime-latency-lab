@@ -186,45 +186,45 @@ export function App() {
   )
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-gray-950 text-gray-100 font-mono">
+    <div className="h-screen bg-gray-950 text-gray-100 font-mono flex flex-col overflow-hidden">
       {/* Header */}
-      <header className="bg-gray-900/80 backdrop-blur border-b border-gray-800 px-6 py-3 z-20 flex-shrink-0">
-        <div className="w-full flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-teal-400 to-teal-600 rounded-xl flex items-center justify-center font-bold text-sm text-gray-950 shadow-lg shadow-teal-500/20">
+      <header className="shrink-0 bg-gray-900/80 backdrop-blur border-b border-gray-800 px-4 md:px-6 py-2.5 md:py-3 z-20">
+        <div className="w-full flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div className="flex items-center gap-2 md:gap-3">
+            <div className="w-8 h-8 md:w-10 md:h-10 bg-gradient-to-br from-teal-400 to-teal-600 rounded-xl flex items-center justify-center font-bold text-xs md:text-sm text-gray-950 shadow-lg shadow-teal-500/20">
               QNX
             </div>
             <div>
-              <h1 className="text-xl font-bold leading-tight">Real-Time Latency Lab</h1>
-              <p className="text-gray-400 text-xs">QNX 8.0 · Microkernel · Deterministic</p>
+              <h1 className="text-lg md:text-xl font-bold leading-tight">Real-Time Latency Lab</h1>
+              <p className="text-gray-400 text-[10px] md:text-xs">QNX 8.0 · Microkernel · Deterministic</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center md:justify-end gap-2 md:gap-3">
             <span className={`pill ${
               data.measurement_active
                 ? 'border-green-500/40 bg-green-500/10 text-green-400'
                 : 'border-gray-700 bg-gray-800/60 text-gray-400'
             }`}>
-              <span className={`w-2 h-2 rounded-full ${
+              <span className={`w-1.5 h-1.5 md:w-2 md:h-2 rounded-full ${
                 data.measurement_active ? 'bg-green-500 status-live' : 'bg-gray-500'
               }`} />
               {data.measurement_active ? 'MEASURING' : 'IDLE'}
             </span>
 
-            <span className="pill border-gray-700 bg-gray-800/60 text-gray-300">
+            <span className="pill border-gray-700 bg-gray-800/60 text-gray-300 text-xs">
               ⏱ {formatNs(data.elapsed_ns)} elapsed
             </span>
 
             {data.simulated && (
-              <span className="pill border-yellow-500/40 bg-yellow-500/10 text-yellow-400">
+              <span className="pill border-yellow-500/40 bg-yellow-500/10 text-yellow-400 text-xs">
                 ⚠ SIMULATED DATA
               </span>
             )}
 
             <button
               onClick={() => toggleMeasurement(!data.measurement_active)}
-              className={`px-4 py-1.5 rounded-lg font-mono text-sm font-semibold transition-colors ${
+              className={`px-3 md:px-4 py-1.5 rounded-lg font-mono text-xs md:text-sm font-semibold transition-colors ${
                 data.measurement_active
                   ? 'bg-red-600 hover:bg-red-700 text-white'
                   : 'bg-green-600 hover:bg-green-700 text-white'
@@ -238,8 +238,8 @@ export function App() {
 
       {/* KPI strip */}
       {kpis && (
-        <div className="border-b border-gray-800 bg-gray-900/40 px-6 py-3 flex-shrink-0">
-          <div className="w-full grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="border-b border-gray-800 bg-gray-900/40 px-4 md:px-6 py-2 md:py-3">
+          <div className="w-full grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 md:gap-3">
             <div className="stat-tile">
               <div className="stat-label">Scheduling Mean</div>
               <div className="stat-value text-teal-400">{formatNs(kpis.schedMean)}</div>
@@ -265,16 +265,16 @@ export function App() {
       )}
 
       {/* Main Content */}
-      <main className="w-full p-4 grid grid-cols-12 gap-4 flex-1 min-h-0 overflow-y-auto">
+      <main className="w-full flex-1 min-h-0 overflow-y-auto p-3 md:p-4 grid grid-cols-12 gap-3 md:gap-4 content-start items-start">
         {/* Left column: latency charts + control panels */}
-        <div className="col-span-12 xl:col-span-8 flex flex-col gap-4">
+        <div className="col-span-12 xl:col-span-8 flex flex-col gap-3 md:gap-4 min-w-0">
           <section>
             <h2 className="section-title">
               <span className="icon-badge bg-teal-500/15 text-teal-400">📊</span>
               Latency Measurements
             </h2>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
               {latencyEntries.map(([key, stats]) => {
                 const typeInfo = LATENCY_TYPES.find(t => t.key === key)
                 if (!typeInfo || stats.count === 0) return null
@@ -294,7 +294,7 @@ export function App() {
           </section>
 
           {/* Control Panels */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
             <ConfigPanel
               config={data}
               onUpdate={updateConfig}
@@ -306,8 +306,8 @@ export function App() {
         </div>
 
         {/* Right column: APS + Message Passing */}
-        <div className="col-span-12 xl:col-span-4 flex flex-col gap-4">
-          <section>
+        <div className="col-span-12 xl:col-span-4 flex flex-col gap-3 md:gap-4 min-w-0">
+          <section className="aps-panel">
             <h2 className="section-title">
               <span className="icon-badge bg-purple-500/15 text-purple-400">⚡</span>
               Adaptive Partitioning (APS)
@@ -315,7 +315,7 @@ export function App() {
             <APSPartitionView partitions={data.aps.partitions} />
           </section>
 
-          <section>
+          <section className="msg-panel">
             <h2 className="section-title">
               <span className="icon-badge bg-orange-500/15 text-orange-400">📨</span>
               Message Passing Benchmark
@@ -326,8 +326,8 @@ export function App() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-gray-800 bg-gray-900/60 px-6 py-3 flex-shrink-0">
-        <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+      <footer className="shrink-0 border-t border-gray-800 bg-gray-900/60 px-4 md:px-6 py-2 md:py-3">
+        <div className="w-full flex flex-col md:flex-row flex-wrap items-center justify-between gap-2 text-[10px] md:text-xs text-gray-500">
           <span>QNX Real-Time Latency Lab v1.0</span>
           <span>WebSocket: {connected ? '🟢 Connected' : '🔴 Disconnected'}</span>
           <span>CPU: {data.cpu_count} cores · {data.cycles_per_sec.toLocaleString()} Hz</span>

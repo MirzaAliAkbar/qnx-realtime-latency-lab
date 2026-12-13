@@ -123,32 +123,33 @@ export function ExportPanel({ data }: ExportPanelProps) {
   }
 
   return (
-    <div className="card p-4">
+    <div className="card p-fluid">
       <button
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
         className="w-full flex items-center justify-between text-left"
       >
-        <span className="font-semibold text-sm text-gray-100 flex items-center gap-2">
+        <span style={{fontSize: 'clamp(12px, 0.7vw + 10px, 15px)', fontWeight: '600', color: '#f3f4f6'}} className="flex items-center gap-2">
           <span className="icon-badge bg-green-500/15 text-green-400">📤</span>
           Export Results
         </span>
-        <span className="flex items-center gap-2 text-[11px] text-gray-500">
+        <span className="flex items-center gap-fluid" style={{fontSize: 'clamp(9px, 0.5vw + 8px, 11px)', color: '#9ca3af'}}>
           <span className="pill border-gray-700 bg-gray-800/60 text-gray-400">{exportFormat.toUpperCase()}</span>
           <span className={`transition-transform ${open ? 'rotate-180' : ''}`}>▾</span>
         </span>
       </button>
 
       {open && (
-        <div className="mt-4 space-y-3">
+        <div className="mt-fluid space-y-fluid">
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-gray-500 mb-2">Format</label>
-            <div className="flex gap-2">
+            <label style={{fontSize: 'clamp(9px, 0.5vw + 8px, 11px)', fontWeight: '600', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: 'clamp(6px, 0.5vw + 4px, 10px)'}}>Format</label>
+            <div className="flex flex-wrap gap-fluid">
               {(['json', 'csv', 'markdown'] as const).map(fmt => (
                 <button
                   key={fmt}
                   onClick={() => setExportFormat(fmt)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors ${
+                  style={{fontSize: 'clamp(10px, 0.5vw + 9px, 12px)', fontFamily: 'monospace', padding: 'clamp(8px, 0.5vw + 6px, 12px) clamp(12px, 0.8vw + 10px, 16px)'}}
+                  className={`rounded-lg font-mono transition-colors ${
                     exportFormat === fmt
                       ? 'bg-teal-500 text-gray-950 font-semibold'
                       : 'bg-gray-800/60 border border-gray-700 text-gray-400 hover:bg-gray-700'
@@ -160,24 +161,34 @@ export function ExportPanel({ data }: ExportPanelProps) {
             </div>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex gap-fluid">
             <button
               onClick={copyToClipboard}
-              className="flex-1 px-3 py-2 bg-teal-600 hover:bg-teal-700 rounded-lg text-xs font-mono text-white transition-colors"
+              style={{
+                fontSize: 'clamp(10px, 0.5vw + 9px, 12px)',
+                fontFamily: 'monospace',
+                padding: 'clamp(10px, 0.6vw + 8px, 14px) clamp(16px, 1vw + 14px, 24px)',
+              }}
+              className="flex-1 bg-teal-600 hover:bg-teal-700 rounded-lg text-white transition-colors font-mono"
             >
               {copied ? '✓ Copied!' : 'Copy to Clipboard'}
             </button>
             <button
               onClick={downloadFile}
-              className="flex-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-xs font-mono text-gray-200 hover:bg-gray-700 transition-colors"
+              style={{
+                fontSize: 'clamp(10px, 0.5vw + 9px, 12px)',
+                fontFamily: 'monospace',
+                padding: 'clamp(10px, 0.6vw + 8px, 14px) clamp(16px, 1vw + 14px, 24px)',
+              }}
+              className="flex-1 bg-gray-800 border border-gray-700 rounded-lg text-gray-200 hover:bg-gray-700 transition-colors font-mono"
             >
               Download File
             </button>
           </div>
 
           {/* Preview */}
-          <div className="p-3 bg-gray-950 border border-gray-800 rounded-lg max-h-40 overflow-auto">
-            <pre className="text-[11px] text-gray-400 font-mono whitespace-pre-wrap">
+          <div className="p-fluid-sm bg-gray-950 border border-gray-800 rounded-lg max-h-40 overflow-auto">
+            <pre style={{fontSize: 'clamp(9px, 0.5vw + 8px, 11px)', color: '#9ca3af', fontFamily: 'monospace', whiteSpace: 'pre-wrap'}}>
               {getExportData()?.slice(0, 2000)}{(getExportData()?.length ?? 0) > 2000 ? '…' : ''}
             </pre>
           </div>

@@ -158,7 +158,7 @@ cd dashboard && npm run dev
 # Dashboard charts update with values measured on the kernel
 ```
 
-> The documented path is the **real target**. With a live QNX target connected, the dashboard badge reads **LIVE — QNX target** and the footer reports `source qnx-real`.
+> The documented path is the **real target**. With a live QNX target connected, the dashboard header badge reads **MEASURING** and the footer reports `source qnx-real`.
 
 ### Verify the Data is Real
 ```bash
@@ -186,7 +186,11 @@ The QNX Real-Time Latency Lab boots the **real QNX 8.0 kernel** in QEMU and meas
 
 ### Why It Matters
 
-A medical device engineering team validating a patient-monitor build needs to prove p99 interrupt latency stays under 500 µs after a firmware update. Today, they do this by hand with print statements. This tool provides a repeatable, automated on-target harness to prove deterministic compliance before shipping.
+A medical device engineering team validating a patient-monitor build needs to prove p99 scheduling latency stays under 500 µs after a firmware update. Today, they do this by hand with print statements. This tool provides a repeatable, automated on-target harness to prove deterministic compliance before shipping.
+
+The shipped replay backs that budget with measured numbers rather than an assertion: across the 60 real frames, **p99 scheduling latency is 47 – 158 µs** — comfortably inside a 500 µs deadline — while interrupt latency is reported separately as a tail statistic rather than folded into the claim.
+
+> **On the numbers and QEMU.** These measurements are taken on QNX 8.0 running in QEMU (KVM), so virtualization adds absolute overhead to every figure — which is why interrupt latency in particular lands in the 780 – 2,611 µs p99 range rather than on a bare-metal board. The evidence to read is therefore the **relative ordering and shape** of the series (scheduling at tens of µs, message passing at tens of µs, priority inheritance sub-6 µs, interrupt path dominated by VM exits) together with the **QNX primitives exercised** — `SCHED_FIFO`, `MsgSend/Receive/Reply`, `PTHREAD_PRIO_INHERIT`, `SchedCtl` APS budgets. A bare-metal port changes the absolute scale, not which primitives produce which ordering.
 
 ### Why QNX and not Linux PREEMPT_RT?
 

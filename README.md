@@ -163,9 +163,9 @@ cd dashboard && npm run dev
 # ➜ Local: http://localhost:3000/
 ```
 
-Open `http://localhost:3000` — the badge reads **LIVE — QNX target**, the footer reads `WebSocket: 🟢 Connected — source qnx-real`, and the six charts plus APS/message-passing panels update with values measured on the kernel.
+Open `http://localhost:3000` — the header badge reads **MEASURING**, the footer reads `WebSocket: 🟢 Connected — source qnx-real`, and the six charts plus APS/message-passing panels update with values measured on the kernel.
 
-> The documented and default path is the **real target**. The dashboard badge reads **LIVE — QNX target** and the footer reports `source qnx-real` whenever a real target is connected.
+> The documented and default path is the **real target**. The dashboard header badge reads **MEASURING** while a run is in progress and the footer reports `source qnx-real` whenever a real target is connected.
 
 ---
 
@@ -183,7 +183,7 @@ cd dashboard && npm run dev
 # ➜ Local: http://localhost:3000/
 ```
 
-Open `http://localhost:3000` — the badge reads **LIVE — QNX target (REPLAY)**, the footer reads `WebSocket: 🟢 Connected — source qnx-real`, and the six charts plus APS/message-passing panels advance through the 60 real measurement rounds at 1 Hz. Every number is measured on the live QNX 8.0 kernel.
+Open `http://localhost:3000` — the header badge reads **MEASURING**, the footer reads `WebSocket: 🟢 Connected — source qnx-real`, and the six charts plus APS/message-passing panels advance through the 60 real measurement rounds at 1 Hz. Every number is measured on the live QNX 8.0 kernel.
 
 > **Replay mode** is the default for CI, demos, and the video render. It requires no QEMU, no SSH keys, and no live target — just the shipped `real_frames.json` dataset.
 
@@ -224,7 +224,9 @@ qnx-realtime-latency-lab/
 │   └── dashboard_motion_check.mjs # Proves the live dashboard numbers change
 ├── demo-video/                    # HyperFrames source + real_frames.json + renders
 ├── qnx800-images/run_qnx.sh       # Persistent headless QNX VM launcher
-├── docs/dashboard_live.png        # Screenshot of the live dashboard
+├── docs/
+│   ├── dashboard_live.png         # Screenshot of the live dashboard
+│   └── internal/                  # Build diaries, blockers and install notes (not part of the deliverable)
 ├── demo.mp4                       # 2-minute demo video (real boot + live data)
 ├── demo-previous-dashboard.mp4    # Earlier cut, recorded before the dashboard layout fix
 ├── LICENSE                        # MIT

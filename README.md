@@ -235,7 +235,7 @@ qnx-realtime-latency-lab/
 
 ## 🎬 Demo Video
 
-[`demo.mp4`](demo.mp4) — 2 minutes, 1920×1080, 30 fps, with an **edge-tts neural voiceover** (`en-US-AndrewNeural`) and a subtle background music bed. The dashboard segment is captured from the live app at full 1920×1080 with the responsive layout, and it zooms in on the **AI Telemetry Diagnostics** panel so the anomaly badge and the per-metric σ bars are readable at a glance. The earlier cut is kept as [`demo-previous-dashboard.mp4`](demo-previous-dashboard.mp4).
+[`demo.mp4`](demo.mp4) — 2 minutes, 1920×1080, 30 fps, with an **edge-tts neural voiceover** (`en-US-AndrewNeural`) and a subtle background music bed. The dashboard segment is captured from the live app exactly as the browser lays it out at 1920×1080 — no zoom, no crop — and the page scrolls its own main column so the **AI Telemetry Diagnostics** panel, the Adaptive Partitioning bars and the message-passing table each come into frame without covering one another. The earlier cut is kept as [`demo-previous-dashboard.mp4`](demo-previous-dashboard.mp4).
 
 It shows the real QNX 8.0 boot banner, the on-target build (`COMPILE_OK`, 27,808-byte binary), real JSON measurement output, and ~56 seconds of the dashboard driven by the **60 real frames** captured from the live target (`demo-video/data/real_frames.json`). The charts show scheduling latency in the **4.2–12.3 µs** band and message passing in the **11.3–38.4 µs** band on 4 cores, advancing through the 60 rounds as the scene plays. Those are the same frames the anomaly detector scores, so the panel's verdict — including the Priority Inheritance drift the replay passes through — is computed live on screen, not asserted in the narration.
 

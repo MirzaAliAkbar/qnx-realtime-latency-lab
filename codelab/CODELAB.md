@@ -1915,35 +1915,53 @@ The cost is the message-passing overhead. It is real: every `read()` is two cont
 
 These are not hypothetical. Each one was reproduced on the QNX 8.0 target while writing this lab, and the error text quoted is the error text you will see.
 
+Every entry follows the same shape:
+
+- **Symptom** — what you actually observe (compiler output, errno, weird runtime behaviour).
+- **Cause** — the one thing in the code that produces it.
+- **Fix** — the smallest change that removes it.
+
+If you are mid-lab and something is broken right now, jump to the [quick triage table](#quick-triage-table) at the bottom first.
+
 ### Pitfall 1 — Skipping `dispatch_create()` segfaults
 
-The most expensive mistake because the compiler says nothing. Drop the `dispatch_create()` call and pass `NULL` to `resmgr_attach()`:
+**Symptom** — the program builds with no diagnostics, then dies the instant it starts:
+
+```
+bash: line 1: segmentation violation (core dumped) ./pit_a
+```
+
+The classic reproducer is passing `NULL` as the first argument:
 
 ```c
 int r = resmgr_attach(NULL, &ra, "/dev/pit_a", _FTYPE_ANY, 0, &cf, &iof, &attr);
 ```
 
-Builds cleanly. Then:
+**Cause** — `resmgr_attach()` registers the pathname *into the dispatch layer's internal tables*. With no dispatch layer there is nothing to register into, and the first dereference is a null pointer. The compiler cannot see this: the parameter is a valid pointer type, and `NULL` is a valid value of that type.
 
-```
-resmgr_attach(NULL) = ... segfault
-bash: line 1: segmentation violation (core dumped) ./pit_a
+**Fix** — always create the dispatch handle first and pass it through:
+
+```c
+dispatch_t *dpp = dispatch_create();
+resmgr_attach(dpp, &ra, "/dev/sensor", _FTYPE_ANY, 0, &cf, &iof, &attr);
 ```
 
-**Why:** `resmgr_attach()` registers a path into the dispatch layer's internal tables. With no layer, it dereferences `NULL`. **Fix:** always `dispatch_create()` first and pass its handle. Check the return value — this is one of the few places where checking `NULL` turns a core dump into a one-line error message.
+Check its return value. This is one of the few places where a `NULL` test turns a core dump into a one-line error message.
 
 ### Pitfall 2 — The typed-OCB header race
+
+**Symptom** — a handler whose two types are *identical* is rejected as incompatible:
 
 ```
 error: incompatible function pointer types assigning to 'int (*)(resmgr_context_t *, io_read_t *, void *)'
       from 'int (resmgr_context_t *, io_read_t *, struct _iofunc_ocb *)'
 ```
 
-Read that twice: the two types are *not the same*, but the diagnostic prints them as though they were, which is why people waste an afternoon here.
+Read that twice: the diagnostic prints two different types, but the second one *is* the first one with the real struct substituted for `void`. That is why people lose an afternoon here.
 
-**Why:** `RESMGR_OCB_T` defaults to `void`. If `<sys/resmgr.h>` is processed before `<sys/iofunc.h>`, the macro freezes at `void` and never picks up the real struct.
+**Cause** — `RESMGR_OCB_T` defaults to `void`. If `<sys/resmgr.h>` is processed before `<sys/iofunc.h>`, the macro freezes at `void` and never picks up the real struct.
 
-**Fix — both conditions, in this order:**
+**Fix** — both conditions, in this order:
 
 ```c
 #define IOFUNC_OCB_T  struct _iofunc_ocb   /* BEFORE any #include */
@@ -1962,14 +1980,16 @@ If that prints nothing, the define is in the wrong place.
 
 ### Pitfall 3 — The `io_devctl_t` union eats your command code
 
+**Symptom** — every `devctl()` returns `ENOSYS`, including commands you know you registered:
+
 ```c
 memset(&msg->o, 0, sizeof msg->o);   /* wipes dcmd, nbytes and payload */
 switch (msg->o.dcmd) {               /* always 0 -> default: */
 ```
 
-Every `devctl()` returns `ENOSYS`. **Why:** `msg->i` and `msg->o` are **overlapping members of a union** — the same bytes. The request arrives in those bytes and is expected to be overwritten by the reply, so zeroing the reply header before reading the request destroys it.
+**Cause** — `msg->i` and `msg->o` are **overlapping members of a union** — literally the same bytes. The request arrives in those bytes and is expected to be overwritten by the reply, so zeroing the reply header before reading the request destroys it. Nothing warns you; the struct member names look independent.
 
-**Fix:** copy out what you need *first*:
+**Fix** — copy out what you need *first*:
 
 ```c
 int32_t  dcmd      = msg->i.dcmd;
@@ -1983,7 +2003,11 @@ switch (dcmd) { ... }
 
 ### Pitfall 4 — Reply payload written to the wrong address
 
-`_DEVCTL_DATA(msg->o)` skips the header; `&msg->o` does not. Writing a struct into `&msg->o` scrambles the reply header and the client gets garbage or `EINVAL`. And `_DEVCTL_DATA(msg->i)` points into the *request* you are discarding. The correct reply is header + payload in one iovec:
+**Symptom** — the `devctl()` call succeeds but the client's reply buffer holds garbage, or the call fails with `EINVAL`.
+
+**Cause** — `_DEVCTL_DATA(msg->o)` skips the reply header; `&msg->o` does not. Writing a struct into `&msg->o` scrambles the header the client is parsing. The mirror-image mistake is replying from `_DEVCTL_DATA(msg->i)`, which points into the *request* you are discarding.
+
+**Fix** — header and payload in one iovec:
 
 ```c
 SETIOV(ctp->iov, &msg->o, sizeof(msg->o) + sizeof(*st));
@@ -1992,7 +2016,7 @@ return _RESMGR_NPARTS(1);
 
 ### Pitfall 5 — `__DIOF` vs `__DIOT` (direction is enforced)
 
-`__DIOF` = **F**rom device (device writes, client reads). `__DIOT` = **T**o device (client writes, device reads). Flip a `STATS` command to `__DIOT` and the kernel sees "client wants to write 24 bytes" while your handler thinks it is returning them:
+**Symptom** — a valid command is rejected with errno 25, and the client buffer is untouched:
 
 ```
 wrong-direction STATS rc=25 (Inappropriate I/O control operation)
@@ -2001,20 +2025,39 @@ client buffer after call: first byte=0xaa
 
 `0xaa` is the poison the test pre-filled — proof no data came back.
 
+**Cause** — `__DIOF` is **F**rom device (device writes, client reads); `__DIOT` is **T**o device (client writes, device reads). Flip a `STATS` command to `__DIOT` and the kernel sees "the client wants to write 24 bytes" while your handler thinks it is returning them. The kernel enforces the declared direction against the caller's buffer size before your handler runs.
+
+**Fix** — declare the direction to match the data flow, and keep the `dcmd` number stable:
+
+```c
+#define DCMD_SENSOR_STATS    __DIOF(_DCMD_MISC, 1, struct sensor_stats)  /* device -> client */
+#define DCMD_SENSOR_SETPOINT __DIOT(_DCMD_MISC, 2, uint32_t)             /* client -> device */
+```
+
 ### Pitfall 6 — The counter goes up by two per `cat`
 
-Not a bug, but a bug *report* waiting to happen. `cat` reads until `read()` returns 0, so every `cat` is two `_IO_READ` messages: one data, one EOF. If your telemetry assumes one, every number you publish is off by 2×. The same applies to `head -c N` versus `cat`.
+**Symptom** — telemetry inside the server shows twice as many reads as there were `cat` invocations, so every derived statistic is off by 2×.
+
+**Cause** — not a bug, but a bug *report* waiting to happen. `cat` reads until `read()` returns 0, so every `cat` is two `_IO_READ` messages: one that returns data, one that returns EOF. The same applies to `head -c N` versus `cat`.
+
+**Fix** — decide what you are counting and say so in your instrumentation. Count `_IO_READ` messages and document the 2× relationship, or count only reads that returned `nbytes > 0`.
 
 ### Pitfall 7 — A stale server holds the path
+
+**Symptom** —
 
 ```
 sensor_rm: resmgr_attach: File exists
 ```
 
-The path is claimed by a previous instance. `resmgr_attach()` returning `-1` with `EEXIST` is the symptom; the worse variant is *two* instances where `cat` reaches the old one, so your rebuild appears to have no effect.
+or, worse and quieter: the attach succeeds but `cat` reaches an *old* build, so your rebuild appears to have no effect.
+
+**Cause** — the pathname is claimed by a previous instance. `resmgr_attach()` returning `-1` with `EEXIST` is the loud version; two live instances is the silent one.
+
+**Fix** — stop by process name, then assert exactly one instance:
 
 ```bash
-slay -f sensor_rm            # stop by process name, always
+slay -f sensor_rm                                  # stop by process name, always
 pidin -p sensor_rm -F "%N" | grep -c '^sensor_rm'   # must print 1
 ```
 
@@ -2022,25 +2065,134 @@ Do not trust `pkill` here — you can end up matching your own shell.
 
 ### Pitfall 8 — Not running as root
 
-The Quickstart image drops you at `#` as root. As a normal user, a path under `/dev` fails at attach:
+**Symptom** —
 
 ```
 sensor_rm: resmgr_attach: Permission denied
 ```
 
-QNX applies the usual filesystem policy to the namespace. Either run as root, attach under a directory you own (`/tmp/dev/sensor`) as a normal file path, or grant the attacher the `PROCMGR_AID_PATHSPACE` ability via a security policy. For a lab VM, root is the intended path.
+**Cause** — the Quickstart image drops you at `#` as root. As a normal user, QNX applies the usual filesystem policy to the namespace and refuses a path under `/dev`.
+
+**Fix** — run as root, attach under a directory you own (`/tmp/dev/sensor`), or grant the attacher the `PROCMGR_AID_PATHSPACE` ability via a security policy. For a lab VM, root is the intended path.
 
 ### Pitfall 9 — The server and client in one SSH invocation
+
+**Symptom** — this command never returns:
 
 ```bash
 ssh guest './sensor_rm & ; cat /dev/sensor'   # hangs forever
 ```
 
-The backgrounded server inherits the session's stdout pipe, so `ssh` waits for EOF on a file descriptor that will never close. Start the server in one call (`nohup ./sensor_rm > rm.log 2>&1 < /dev/null &`) and test in a separate one. QNX also has no `setsid`; `nohup` is the replacement.
+**Cause** — the backgrounded server inherits the session's stdout pipe, so `ssh` waits for EOF on a file descriptor that will never close.
+
+**Fix** — start the server in one call and test in a separate one:
+
+```bash
+nohup ./sensor_rm > rm.log 2>&1 < /dev/null &
+```
+
+QNX has no `setsid`; `nohup` with stdin and stdout redirected is the replacement.
 
 ### Pitfall 10 — Replies with a mismatched iovec count
 
-`_RESMGR_NPARTS(n)` must equal the number of `SETIOV` calls you made. Returning `1` after setting no iovec hands the client uninitialised memory; returning `0` after setting one makes the kernel silently ignore your data. If `read()` returns 0 bytes when you expected text, count the iovecs before suspecting anything else.
+**Symptom** — `read()` returns 0 bytes when you expected text, or the client sees uninitialised memory.
+
+**Cause** — `_RESMGR_NPARTS(n)` must equal the number of `SETIOV` calls you made. Returning `1` after setting no iovec hands the client uninitialised memory; returning `0` after setting one makes the kernel silently ignore your data.
+
+**Fix** — count the iovecs before suspecting anything else. If you set one, return `_RESMGR_NPARTS(1)`; if you are reporting EOF, set none and return `_RESMGR_NPARTS(0)`.
+
+### Pitfall 11 — Skipping `iofunc_read_verify()` serves unreadable files
+
+**Symptom** — a descriptor opened `O_WRONLY` can be read from, and read permissions are ignored. Measured on the target, first against a server with the check removed, then the real server:
+
+```
+open(/dev/pit_b, O_WRONLY) -> fd 3
+read() on write-only fd -> rc=46 bytes: "counter=1 setpoint=100 uptime_ns=129238405631
+"   [BUG]
+```
+
+```
+open(/dev/sensor, O_WRONLY) -> fd 3
+read() on write-only fd -> rc=-1 errno=9 (Bad file descriptor)   [correct]
+```
+
+**Cause** — `iofunc_read_verify()` is what rejects invalid flags (such as `O_WRONLY`), checks the caller's read permission against `iofunc_attr_t`, and honours the OCB's serial-number and coherency rules. Delete it and your handler answers every read blindly.
+
+**Fix** — call it first, before touching the OCB or building any data, and return its status unchanged:
+
+```c
+if ((status = iofunc_read_verify(ctp, msg, ocb, NULL)) != EOK)
+    return status;
+```
+
+The same rule applies to `iofunc_write_verify()` and `iofunc_devctl_verify()`.
+
+### Pitfall 12 — Never advancing the OCB offset loops forever
+
+**Symptom** — `cat /dev/…` never terminates and the counter climbs without limit:
+
+```
+counter=1 setpoint=100 uptime_ns=2032630813
+counter=2 setpoint=100 uptime_ns=2032715923
+counter=3 setpoint=100 uptime_ns=2032727572
+counter=4 setpoint=100 uptime_ns=2032735758
+counter=5 setpoint=100 u
+```
+
+**Cause** — `cat` reads at increasing offsets and stops when `read()` returns 0. If the handler never advances `ocb->offset`, every read starts at byte 0, the EOF branch never fires, and `cat` streams forever.
+
+**Fix** — advance the offset by the number of bytes you served, and check for the exhausted case first:
+
+```c
+if (ocb->offset >= len) {
+    _IO_SET_READ_NBYTES(ctp, 0);
+    return _RESMGR_NPARTS(0);          /* EOF */
+}
+
+n = len - ocb->offset;
+if (n > msg->i.nbytes)
+    n = msg->i.nbytes;
+
+SETIOV(&ctp->iov[0], buf + ocb->offset, n);
+ocb->offset += n;                      /* ← forgetting this is the bug */
+_IO_SET_READ_NBYTES(ctp, (int)n);
+return _RESMGR_NPARTS(1);
+```
+
+Use `head -c 200 /dev/…` to test this safely — it bounds the output even when the server is looping.
+
+### Pitfall 13 — Omitting `_IO_SET_READ_NBYTES()` returns nothing
+
+**Symptom** — the client receives zero bytes even though the handler set a valid iovec, and `cat` prints an empty line with a success exit code:
+
+```
+$ cat /dev/pit_f
+$ echo $?
+0
+```
+
+**Cause** — `_IO_SET_READ_NBYTES(ctp, n)` writes the byte count into the reply header. Without it the header advertises `0` bytes, so the kernel hands the client nothing regardless of how much data followed in the iovec.
+
+**Fix** — set the count for *every* reply path, including EOF (`0`):
+
+```c
+_IO_SET_READ_NBYTES(ctp, (int)n);
+SETIOV(&ctp->iov[0], buf + ocb->offset, n);
+return _RESMGR_NPARTS(1);
+```
+
+### Pitfall 14 — `_RESMGR_FLAG_DIR` on a char device
+
+**Symptom** — you add `_RESMGR_FLAG_DIR` (or the ununderscored `RESMGR_FLAG_DIR`) while trying to make your device look like a directory, and one of two things happens. With the wrong spelling the build fails outright; with the real flag the node is still listed as a character device and behaves like one:
+
+```
+resmgr.c:304:68: error: use of undeclared identifier 'RESMGR_FLAG_DIR'
+crw-------  1 root root 0,   1 2026-12-14 06:42 /dev/pit_e
+```
+
+**Cause** — the flag is spelled with a leading underscore (`_RESMGR_FLAG_DIR`); the ASCII flag names in `resmgr.h` are `_RESMGR_FLAG_*`. And a directory-style node is a different design (a `dircount`/`readdir` handler plus `iofunc_read_verify` semantics), not something a flag alone converts a `read()`-based device into.
+
+**Fix** — for a char device, pass `0` as the flags and skip the idea entirely. Only reach for `_RESMGR_FLAG_DIR` when you are genuinely implementing `readdir()`, and then implement a `dircount` handler as well.
 
 ### Quick triage table
 
@@ -2056,6 +2208,10 @@ The backgrounded server inherits the session's stdout pipe, so `ssh` waits for E
 | `devctl` always `ENOSYS` | Union zeroed before `dcmd` was saved |
 | `devctl` returns `ENOTTY` for a valid command | Wrong `__DIOF`/`__DIOT` direction, or unknown `dcmd` value |
 | Reply struct is garbage | Payload written to `&msg->o` instead of `_DEVCTL_DATA` |
+| Reading an `O_WRONLY` fd succeeds | `iofunc_read_verify()` removed or skipped |
+| `cat` loops forever and the counter climbs | `ocb->offset` never advanced |
+| `read` returns 0 bytes, no error | `_IO_SET_READ_NBYTES()` not called |
+| `use of undeclared identifier 'RESMGR_FLAG_DIR'` | The flag is `_RESMGR_FLAG_DIR`, and you probably do not want it |
 
 ---
 

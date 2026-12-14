@@ -1,75 +1,565 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>QNX 8.0 Real-Time Latency Lab — Codelab</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
-    h1 { color: #1a1a2e; }
-    h2 { color: #2563eb; margin-top: 2rem; }
-    .step { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.5rem; margin: 1rem 0; }
-    .step h3 { margin-top: 0; }
-    a { color: #2563eb; text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    code { background: #f1f5f9; padding: 0.2rem 0.4rem; border-radius: 4px; }
-    .badge { display: inline-block; background: #dbeafe; color: #1e40af; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.875rem; font-weight: 500; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Building a Custom QNX 8.0 Resource Manager from Scratch</title>
+<meta name="description" content="A standalone, line-by-line masterclass in QNX 8.0 resource managers: dispatch, attach, open, read, write, devctl, and the message passing underneath.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cpath d='M9 23V9h5.5a4.5 4.5 0 0 1 0 9H12l5 5h-3.8l-4.2-4.6V23z' fill='%23ffb000'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-soft: #161b22;
+    --bg-code: #0b1020;
+    --fg: #e6edf3;
+    --fg-dim: #9aa7b4;
+    --line: #21262d;
+    --accent: #ffb000;
+    --accent-soft: rgba(255, 176, 0, 0.12);
+    --link: #79c0ff;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--sans);
+    font-size: 16.5px;
+    line-height: 1.72;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* progress bar */
+  #progress {
+    position: fixed; top: 0; left: 0; height: 3px; width: 0;
+    background: linear-gradient(90deg, var(--accent), #ff6a3d);
+    z-index: 100; transition: width .08s linear;
+  }
+
+  #shell {
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+
+  /* sidebar */
+  aside {
+    position: sticky; top: 0; align-self: start;
+    height: 100vh; overflow-y: auto;
+    padding: 2rem 1.25rem 3rem;
+    border-right: 1px solid var(--line);
+    background: var(--bg-soft);
+    font-size: 0.86rem;
+  }
+  aside .brand {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.4rem;
+  }
+  aside .brand-title {
+    font-size: 0.95rem; font-weight: 650; line-height: 1.35;
+    color: var(--fg); margin-bottom: 1.5rem;
+  }
+  aside nav a {
+    display: block;
+    color: var(--fg-dim);
+    text-decoration: none;
+    padding: 0.28rem 0.6rem;
+    border-left: 2px solid transparent;
+    border-radius: 0 4px 4px 0;
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  aside nav a:hover { color: var(--fg); background: rgba(255,255,255,0.04); }
+  aside nav a.active { color: var(--accent); border-left-color: var(--accent); background: var(--accent-soft); }
+  aside nav a.depth-3 { padding-left: 1.5rem; font-size: 0.8rem; }
+  aside > details > summary {
+    display: none;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    padding: 0.45rem 0;
+    list-style: none;
+  }
+  aside > details > summary::-webkit-details-marker { display: none; }
+  aside > details > summary::after { content: " ▾"; }
+  aside > details:not([open]) > summary::after { content: " ▸"; }
+  aside .meta {
+    margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line);
+    font-size: 0.76rem; color: var(--fg-dim); line-height: 1.6;
+  }
+  aside .meta code { font-size: 0.72rem; }
+
+  /* content */
+  main { padding: 3rem clamp(1.25rem, 5vw, 4.5rem) 8rem; min-width: 0; }
+  article { max-width: 860px; margin: 0 auto; }
+
+  article h1 {
+    font-size: clamp(1.9rem, 4.2vw, 2.9rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin: 0 0 1rem;
+    font-weight: 700;
+  }
+  article h1::after {
+    content: ""; display: block; width: 68px; height: 3px;
+    background: var(--accent); margin-top: 1.1rem; border-radius: 2px;
+  }
+  article h2 {
+    font-size: 1.55rem; letter-spacing: -0.015em;
+    margin: 3.6rem 0 1rem; padding-top: 1.1rem;
+    border-top: 1px solid var(--line);
+    font-weight: 650;
+  }
+  article h3 { font-size: 1.16rem; margin: 2.2rem 0 0.7rem; font-weight: 640; }
+  article h4 { font-size: 1rem; margin: 1.8rem 0 0.6rem; color: var(--fg-dim); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.82rem; }
+
+  article p { margin: 0.9rem 0; }
+  article strong { color: #fff; font-weight: 650; }
+  article a { color: var(--link); text-decoration: none; border-bottom: 1px solid rgba(121,192,255,0.3); }
+  article a:hover { border-bottom-color: var(--link); }
+
+  article ul, article ol { padding-left: 1.4rem; margin: 0.9rem 0; }
+  article li { margin: 0.35rem 0; }
+  article li::marker { color: var(--accent); }
+
+  article blockquote {
+    margin: 1.4rem 0; padding: 0.85rem 1.15rem;
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    border-radius: 0 6px 6px 0;
+    color: #f0f6fc;
+  }
+  article blockquote p { margin: 0.35rem 0; }
+
+  article hr { border: 0; border-top: 1px solid var(--line); margin: 3rem 0; }
+
+  article code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: rgba(110,118,129,0.22);
+    padding: 0.14em 0.38em;
+    border-radius: 4px;
+    color: #ffd580;
+  }
+
+  /* code blocks with line numbers */
+  .codeblock {
+    position: relative;
+    margin: 1.3rem 0;
+    background: var(--bg-code);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .codeblock .lang {
+    position: absolute; top: 0; right: 0;
+    font-family: var(--mono); font-size: 0.68rem;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--fg-dim);
+    padding: 0.35rem 0.7rem;
+    background: rgba(255,255,255,0.04);
+    border-left: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    border-radius: 0 8px 0 6px;
+    pointer-events: none;
+  }
+  .codeblock pre {
+    margin: 0; padding: 1rem 0;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    line-height: 1.62;
+  }
+  .codeblock pre code {
+    background: none; padding: 0; color: inherit; font-size: inherit;
+    display: block;
+  }
+  .codeblock .ln {
+    display: block;
+    padding-right: 1rem;
+  }
+  .codeblock .ln::before {
+    content: attr(data-n);
+    display: inline-block;
+    width: 2.9em;
+    padding-right: 1.1em;
+    margin-right: 0.9em;
+    text-align: right;
+    color: #3d4653;
+    border-right: 1px solid var(--line);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .codeblock .ln:hover::before { color: var(--fg-dim); }
+
+  .codeblock.no-lines .ln::before { content: ""; display: none; }
+  .codeblock.no-lines .ln { padding-left: 1.1rem; }
+
+  /* token colors (minimal, deterministic) */
+  .tok-com { color: #6b7d8f; font-style: italic; }
+  .tok-str { color: #a5d6a7; }
+  .tok-pre { color: #d2a8ff; }
+  .tok-typ { color: #79c0ff; }
+  .tok-num { color: #ffab70; }
+  .tok-fn  { color: #ffd580; }
+
+  /* tables */
+  .tablewrap { overflow-x: auto; margin: 1.3rem 0; }
+  article table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  article th, article td { padding: 0.55rem 0.8rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+  article th { background: var(--bg-soft); font-weight: 620; color: #fff; }
+  article tr:nth-child(even) td { background: rgba(255,255,255,0.017); }
+  article td code { font-size: 0.82em; }
+
+  /* mermaid */
+  .mermaid-wrap {
+    margin: 1.6rem 0;
+    padding: 1.2rem;
+    background: #f6f8fa;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow-x: auto;
+  }
+  .mermaid-wrap .caption {
+    font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.09em;
+    text-transform: uppercase; color: #57606a; margin-bottom: 0.6rem;
+  }
+  .mermaid { display: flex; justify-content: center; }
+  .mermaid svg { max-width: 100%; height: auto; }
+
+  details {
+    margin: 1.2rem 0; padding: 0.85rem 1.1rem;
+    background: var(--bg-soft);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  details summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+  details[open] summary { margin-bottom: 0.8rem; }
+
+  /* errors */
+  #fatal {
+    display: none;
+    margin: 2rem 0; padding: 1rem 1.2rem;
+    border: 1px solid #b62324; border-radius: 8px;
+    background: #2d0f10; color: #ffb3b3;
+    font-family: var(--mono); font-size: 0.82rem; white-space: pre-wrap;
+  }
+
+  .footer-note {
+    margin-top: 4rem; padding-top: 1.5rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.84rem; color: var(--fg-dim);
+  }
+
+  @media (max-width: 980px) {
+    #shell { grid-template-columns: 1fr; }
+    aside {
+      position: static; height: auto;
+      border-right: 0; border-bottom: 1px solid var(--line);
+      padding: 1rem 1.25rem 1rem;
+    }
+    aside .brand-title { margin-bottom: 0.6rem; }
+    aside > details > summary { display: block; }
+    aside > details:not([open]) { margin-bottom: 0; }
+    aside nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.5rem; margin-bottom: 0.4rem; }
+    aside nav a.depth-3 { display: none; }
+    aside .meta { display: none; }
+    main { padding: 1.75rem 1.15rem 5rem; }
+    article h2 { margin-top: 2.6rem; }
+  }
+  @media (max-width: 560px) {
+    body { font-size: 16px; }
+    aside nav { grid-template-columns: 1fr; }
+    .codeblock pre { font-size: 0.76rem; }
+    .codeblock .ln::before { width: 2.1em; padding-right: 0.7em; margin-right: 0.6em; }
+  }
+  @media print {
+    aside, #progress { display: none; }
+    body { background: #fff; color: #000; }
+    #shell { display: block; }
+    article h2 { page-break-after: avoid; }
+    .codeblock { page-break-inside: avoid; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    #progress { transition: none; }
+  }
+</style>
 </head>
 <body>
-  <h1>Measuring Real-Time Scheduling Latency on QNX 8.0</h1>
-  <p><span class="badge">QNX SDP 8.0</span> <span class="badge">QEMU/KVM</span> <span class="badge">Real-Time Systems</span></p>
 
-  <p>A complete tutorial for building a real-time latency measurement system on QNX SDP 8.0. This codelab teaches you how to measure <strong>real-time scheduling latency</strong> on QNX 8.0 — the time between when a thread becomes ready to run and when it actually starts executing.</p>
+<div id="progress"></div>
 
-  <h2>Table of Contents</h2>
+<div id="shell">
+  <aside>
+    <div class="brand">QNX 8.0 Codelab</div>
+    <div class="brand-title">Building a Custom Resource Manager from Scratch</div>
+    <details id="toc-details" open>
+      <summary>Contents</summary>
+      <nav id="toc" aria-label="Table of contents"></nav>
+    </details>
+    <div class="meta">
+      Written and validated on the real kernel:<br>
+      <code>QNX qnxqemu 8.0.0</code><br>
+      <code>x86pc x86_64</code><br><br>
+      Every transcript in this lab is a real transcript from that target.
+    </div>
+  </aside>
 
-  <div class="step">
-    <h3>1. <a href="01_setup/README.md">Prerequisites &amp; Setup</a></h3>
-    <p>Install QNX SDP 8.0, set up QEMU with KVM, and prepare the QNX 8.0 QEMU image.</p>
-  </div>
+  <main>
+    <article id="content">
+      <p id="loading" style="color:#9aa7b4;font-family:var(--mono);font-size:.85rem">Loading CODELAB.md …</p>
+    </article>
+    <div id="fatal" role="alert"></div>
+    <p class="footer-note">
+      Part of the <a href="https://github.com/MirzaAliAkbar/qnx-realtime-latency-lab">QNX Real-Time Latency Lab</a> ·
+      <a href="https://mirzaaliakbar.github.io/qnx-realtime-latency-lab/">project site</a> ·
+      MIT licensed
+    </p>
+  </main>
+</div>
 
-  <div class="step">
-    <h3>2. <a href="02_hello_resmgr/README.md">Hello Resource Manager</a></h3>
-    <p>Build your first QNX resource manager (<code>/dev/latency</code>) using <code>resmgr_attach</code> and <code>iofunc</code>.</p>
-  </div>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>
+(function () {
+  'use strict';
 
-  <div class="step">
-    <h3>3. <a href="03_timing/README.md">High-Resolution Timing with ClockCycles()</a></h3>
-    <p>Use <code>ClockCycles()</code> and <code>SYSPAGE_ENTRY(qtime)</code> for sub-microsecond timing at 2.4 GHz.</p>
-  </div>
+  var content = document.getElementById('content');
+  var fatal   = document.getElementById('fatal');
 
-  <div class="step">
-    <h3>4. <a href="04_thread_latency/README.md">Measuring Thread Scheduling Latency</a></h3>
-    <p>Create a high-priority periodic thread (<code>SCHED_FIFO</code>) that measures its own scheduling latency using <code>timer_create</code> + <code>SIGRTMIN</code>.</p>
-  </div>
+  function fail(msg) {
+    var loading = document.getElementById('loading');
+    if (loading) loading.remove();
+    fatal.style.display = 'block';
+    fatal.textContent = 'Could not render the codelab.\n\n' + msg +
+      '\n\nYou can read the source directly: CODELAB.md';
+  }
 
-  <div class="step">
-    <h3>5. <a href="05_histogram/README.md">Building a Lock-Free Histogram</a></h3>
-    <p>Implement a lock-free ring buffer and log2 histogram with percentile computation (P50, P99, P99.9).</p>
-  </div>
+  /* ---------- slugify, matching GitHub's anchor rules ---------- */
+  /* GitHub strips punctuation, then turns each space into one hyphen, so
+     "Step 1 — The" becomes "step-1--the" (two hyphens, not one). */
+  function slugify(text) {
+    return text
+      .toLowerCase()
+      .trim()
+      .replace(/[`*_~\[\]()#>!]/g, '')
+      .replace(/[^\w\- ]/g, '')
+      .replace(/ /g, '-');
+  }
 
-  <div class="step">
-    <h3>6. <a href="06_run_qemu/README.md">Running on QEMU</a></h3>
-    <p>Launch the QNX 8.0 image in QEMU with KVM, configure serial/SSH/data ports, and verify the live kernel.</p>
-  </div>
+  /* ---------- copy button on code blocks ---------- */
+  function addCopyButtons(root) {
+    var blocks = root.querySelectorAll('.codeblock');
+    Array.prototype.forEach.call(blocks, function (block) {
+      var pre = block.querySelector('pre');
+      if (!pre) return;
+      var btn = document.createElement('button');
+      btn.textContent = 'copy';
+      btn.setAttribute('aria-label', 'Copy code to clipboard');
+      btn.style.cssText = 'position:absolute;top:.35rem;right:.5rem;font:11px var(--mono);' +
+        'background:rgba(255,255,255,.06);color:#9aa7b4;border:1px solid #30363d;' +
+        'border-radius:4px;padding:.15rem .45rem;cursor:pointer;opacity:0;transition:opacity .15s';
+      var lang = block.querySelector('.lang');
+      if (lang) btn.style.right = '5.5rem';
+      block.addEventListener('mouseenter', function () { btn.style.opacity = '1'; });
+      block.addEventListener('mouseleave', function () { btn.style.opacity = '0'; });
+      btn.addEventListener('click', function () {
+        var text = pre.innerText.replace(/\n+$/, '\n');
+        navigator.clipboard.writeText(text).then(function () {
+          btn.textContent = 'copied';
+          setTimeout(function () { btn.textContent = 'copy'; }, 1200);
+        }, function () { btn.textContent = 'failed'; });
+      });
+      block.appendChild(btn);
+    });
+  }
 
-  <div class="step">
-    <h3>7. <a href="07_extend/README.md">Extending: Interrupt Latency, IPC, APS</a></h3>
-    <p>Extend the framework to measure interrupt latency, message passing (MsgPass), priority inheritance, cross-core migration, and Adaptive Partitioning.</p>
-  </div>
+  /* ---------- table wrapper for horizontal scroll ---------- */
+  function wrapTables(root) {
+    var tables = root.querySelectorAll('table');
+    Array.prototype.forEach.call(tables, function (t) {
+      var w = document.createElement('div');
+      w.className = 'tablewrap';
+      t.parentNode.insertBefore(w, t);
+      w.appendChild(t);
+    });
+  }
 
-  <hr style="margin: 3rem 0;">
+  /* ---------- build the sidebar from rendered headings ---------- */
+  function buildToc(root) {
+    var heads = root.querySelectorAll('h2, h3');
+    var nav = document.getElementById('toc');
+    var links = [];
+    Array.prototype.forEach.call(heads, function (h) {
+      if (!h.id) h.id = slugify(h.textContent);
+      var a = document.createElement('a');
+      a.href = '#' + h.id;
+      a.textContent = h.textContent;
+      if (h.tagName === 'H3') a.className = 'depth-3';
+      nav.appendChild(a);
+      links.push({ el: h, a: a });
+    });
 
-  <h2>📦 Full Project Repository</h2>
-  <p>This codelab is part of the <strong>QNX Real-Time Latency Lab</strong> — a complete real-time latency measurement and visualization system that runs on a live QNX 8.0 kernel.</p>
-  <ul>
-    <li><strong>GitHub:</strong> <a href="https://github.com/MirzaAliAkbar/qnx-realtime-latency-lab">github.com/MirzaAliAkbar/qnx-realtime-latency-lab</a></li>
-    <li><strong>Demo Video:</strong> <code>demo.mp4</code> (2 min, narrated)</li>
-    <li><strong>Live Dashboard:</strong> React + TypeScript + Recharts, fed by WebSocket from the QNX target</li>
-  </ul>
+    if (!('IntersectionObserver' in window)) return;
 
-  <h2>📄 License</h2>
-  <p>MIT License — see <a href="../LICENSE">LICENSE</a> for details.</p>
+    var visible = new Set();
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) visible.add(e.target);
+        else visible.delete(e.target);
+      });
+      var first = null;
+      for (var i = 0; i < links.length; i++) {
+        if (visible.has(links[i].el)) { first = links[i]; break; }
+      }
+      links.forEach(function (l) { l.a.classList.toggle('active', l === first); });
+    }, { rootMargin: '-70px 0px -65% 0px' });
+
+    links.forEach(function (l) { io.observe(l.el); });
+
+    /* on narrow screens the TOC is a collapsible panel: close it after a jump
+       so the reader lands on the section rather than on the menu */
+    var details = document.getElementById('toc-details');
+    if (details) {
+      nav.addEventListener('click', function (ev) {
+        if (ev.target.tagName === 'A' && window.matchMedia('(max-width: 980px)').matches) {
+          details.open = false;
+        }
+      });
+    }
+  }
+
+  /* ---------- reading progress ---------- */  function trackProgress() {
+    var bar = document.getElementById('progress');
+    var ticking = false;
+    function update() {
+      var h = document.documentElement;
+      var max = h.scrollHeight - h.clientHeight;
+      bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+      ticking = false;
+    }
+    window.addEventListener('scroll', function () {
+      if (!ticking) { ticking = true; requestAnimationFrame(update); }
+    }, { passive: true });
+    update();
+  }
+
+  /* ---------- render ---------- */
+  if (typeof marked === 'undefined') {
+    fail('The marked library did not load from the CDN.');
+    return;
+  }
+
+  marked.setOptions({ gfm: true, headerIds: true, mangle: false });
+
+  fetch('CODELAB.md', { cache: 'no-cache' })
+    .then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status + ' fetching CODELAB.md');
+      return r.text();
+    })
+    .then(function (md) {
+      content.innerHTML = marked.parse(md);
+
+      var loading = document.getElementById('loading');
+      if (loading) loading.remove();
+
+      /* line-number every fenced block; leave diagrams untouched */
+      var mermaidBlocks = [];
+      var pres = content.querySelectorAll('pre');
+      Array.prototype.forEach.call(pres, function (pre) {
+        var code = pre.querySelector('code');
+        if (!code) return;
+        var cls = code.className || '';
+        var langMatch = cls.match(/language-([\w+-]+)/);
+        var lang = langMatch ? langMatch[1] : '';
+        var text = code.textContent.replace(/\n$/, '');
+
+        if (lang === 'mermaid') {
+          /* swap the fenced block for an in-place placeholder so order is kept */
+          var host = document.createElement('div');
+          host.className = 'mermaid-wrap';
+          var cap = document.createElement('div');
+          cap.className = 'caption';
+          cap.textContent = 'Diagram ' + (mermaidBlocks.length + 1);
+          var inner = document.createElement('div');
+          inner.className = 'mermaid';
+          host.appendChild(cap);
+          host.appendChild(inner);
+          pre.parentNode.replaceChild(host, pre);
+          mermaidBlocks.push({ text: text, host: host, inner: inner });
+          return;
+        }
+
+        var wrapper = document.createElement('div');
+        wrapper.className = 'codeblock';
+        if (lang) {
+          var tag = document.createElement('span');
+          tag.className = 'lang';
+          tag.textContent = lang;
+          wrapper.appendChild(tag);
+        }
+
+        var newPre = document.createElement('pre');
+        var newCode = document.createElement('code');
+        var lines = text.split('\n');
+        /* prose transcripts get no gutter; sources and commands do */
+        var numbered = lines.length > 1;
+        if (!numbered) wrapper.classList.add('no-lines');
+        for (var i = 0; i < lines.length; i++) {
+          var span = document.createElement('span');
+          span.className = 'ln';
+          span.setAttribute('data-n', String(i + 1));
+          span.textContent = lines[i] || '\u200b';
+          newCode.appendChild(span);
+        }
+        newPre.appendChild(newCode);
+        wrapper.appendChild(newPre);
+        pre.parentNode.replaceChild(wrapper, pre);
+      });
+
+      addCopyButtons(content);
+      wrapTables(content);
+      buildToc(content);
+      trackProgress();
+
+      /* diagrams: render one at a time so Mermaid's global queue stays sane */
+      if (mermaidBlocks.length && typeof mermaid !== 'undefined') {
+        mermaid.initialize({
+          startOnLoad: false,
+          theme: 'default',
+          securityLevel: 'loose',
+          fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+          flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' },
+          sequence: { useMaxWidth: true, actorMargin: 42, wrap: true }
+        });
+
+        mermaidBlocks.reduce(function (chain, block, idx) {
+          return chain.then(function () {
+            return mermaid.render('mmd-' + idx, block.text).then(function (res) {
+              block.inner.innerHTML = res.svg;
+            }).catch(function (err) {
+              block.host.innerHTML = '<pre style="white-space:pre-wrap;font-size:.78rem;color:#b62324">' +
+                String(err && err.message ? err.message : err) + '</pre>';
+            });
+          });
+        }, Promise.resolve());
+      }
+    })
+    .catch(function (err) {
+      fail(String(err && err.message ? err.message : err));
+    });
+})();
+</script>
 </body>
 </html>

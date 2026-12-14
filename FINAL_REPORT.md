@@ -120,9 +120,9 @@ A complete **real-time latency measurement system on a live QNX 8.0 kernel** —
 - `setup_qnx.sh` / `install_qnx_from_iso.sh`: QNX installation helpers
 
 ### 5. Codelab (`codelab/`)
-- 7-step tutorial: Setup → Hello Resource Manager → Timing → Thread Latency → Histogram → QEMU → Extensions
-- Complete working code at each step
-- MIT licensed, published as GitHub Gist: https://gist.github.com/MirzaAliAkbar/0ecfeeffba087c9c1d68cb3412621540
+- Standalone masterclass: *Building a Custom QNX 8.0 Resource Manager from Scratch*
+- 13 sections, ~2,100 lines: architecture diagrams (Mermaid), every-line explanations, a working 343-line device with `devctl()`, 10 reproduced pitfalls, and a message-passing deep dive
+- Rendered client-side at https://mirzaaliakbar.github.io/qnx-realtime-latency-lab/codelab/ (no build step)
 
 ### 6. Documentation
 - `README.md`: Project overview, quick start, architecture, measured results
@@ -192,7 +192,7 @@ The QNX Real-Time Latency Lab is a **complete, open-source real-time latency mea
 3. **Live Dashboard** — React 18 + TypeScript + Recharts real-time visualization
 4. **WebSocket Proxy** — Node.js bridge carrying `source:"qnx-real"` frames to the dashboard
 4. **Full Automation** — QEMU launch, measurement harness, build scripts
-5. **Complete Documentation** — 7-step codelab, architecture docs, testing guide
+5. **Complete Documentation** — standalone resource-manager masterclass, architecture docs, testing guide
 5. **Demo Video** — 2-minute narrated demo of the real boot and live dashboard
 
 All code is original, MIT-licensed, and ready for the QNX Global Hackathon submission as a **Low-level Software** entry (also qualifying for the "Best use of QNX-specific Technologies" bonus).

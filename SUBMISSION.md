@@ -37,7 +37,17 @@
 ### Codelab
 **https://mirzaaliakbar.github.io/qnx-realtime-latency-lab/codelab/**
 
-*A 7-step tutorial covering: QNX SDP 8.0 setup, resource managers, high-resolution timing (ClockCycles), scheduling latency measurement with SCHED_FIFO, lock-free histograms, QEMU/KVM deployment, and extending to interrupt latency, message passing (MsgPass), priority inheritance, cross-core migration, and Adaptive Partitioning (APS).*
+**Building a Custom QNX 8.0 Resource Manager from Scratch** — a standalone masterclass, not a tour of our repo.
+
+Resource managers are the central abstraction of the QNX microkernel: every driver, filesystem and device in the system is one. Yet the good documentation is behind a paid SDP and the public tutorials stop at "here is the boilerplate, now compile it." This codelab starts from an empty file and ends with a working 343-line device with a binary `devctl()` control protocol — and explains every line on the way.
+
+**What makes it win the tutorial prize:**
+
+- **Mermaid diagrams of the microkernel itself.** An architecture flowchart showing where the resource manager sits relative to the kernel, `io-pkt`, `devc-*` and the client, plus a `sequenceDiagram` that traces one `cat /dev/sensor` through `open`, `read`, EOF and `close` as actual `MsgSend`/`MsgReceive` pairs. Readers see the message passing, not just read about it.
+- **A genuine deep dive into microkernel architecture.** The "How It Works Under the Hood" chapter covers pathname resolution through `resmgr_attach`, the kernel's synchronous rendezvous, scatter/gather replies via `SETIOV`, why the server runs at the client's effective priority through priority inheritance, and how this differs from a loadable kernel module — benchmarked against our own 93–666 µs p99 message-passing numbers.
+- **A complex QNX concept taught step-by-step.** Six incremental steps (`dispatch_create` → `resmgr_attach` → `open` → `read` → `write` → deploy) build one program that grows monotonically; the listing in Step *N* is a strict subset of Step *N+1*, so nothing is ever taken on faith. Then a seventh chapter adds `devctl()` with direction macros, size validation and `_DEVCTL_DATA` layout.
+- **Pitfalls that were reproduced, not imagined.** Ten failure modes with their real diagnostics, including the typed-OCB header-order trap whose error message prints two identical types, the `io_devctl_t` union that silently erases your command code, and a confirmed segfault from omitting `dispatch_create()`.
+- **Fully reproducible.** No host SDK required. Every command, every listing and every transcript was compiled and captured on `QNX qnxqemu 8.0.0 x86_64` with the image's own clang 22.1.8, and the transcripts are pasted verbatim.
 
 ---
 

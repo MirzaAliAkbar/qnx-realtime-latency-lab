@@ -91,7 +91,7 @@
 
 **Visual**: Logo + GitHub URL + QR code
 **Text Overlay**: "github.com/MirzaAliAkbar/qnx-realtime-latency-lab"
-**Audio**: "All code, measurements, and a 7-step codelab are open source. Thank you."
+**Audio**: "All code, measurements, and a full resource-manager masterclass are open source. Thank you."
 
 ---
 
